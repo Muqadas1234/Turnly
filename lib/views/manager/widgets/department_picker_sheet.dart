@@ -7,9 +7,9 @@ import '../../../viewmodels/manager_viewmodel.dart';
 import '../../../widgets/custom_button.dart';
 import '../../../widgets/custom_text_field.dart';
 
-/// Clean Searchable Department Picker Sheet:
-/// - Unified searchable list of all standard departments with icons
-/// - Prominent "Other (Not listed? Type your own)" toggle card that expands inline (no extra popup)
+/// Clean Searchable Department Picker Sheet (English-only medical department names):
+/// - Search bar filtering departments by English name
+/// - Inline "Other Department (Type Manually)" card when a department is not listed
 class DepartmentPickerSheet extends StatefulWidget {
   final ManagerViewModel vm;
   final int? selectedDepartmentId;
@@ -47,22 +47,22 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
   bool _resolving = false;
   bool _showOtherInput = false;
 
-  static const Map<String, (String, IconData)> _deptMeta = {
-    'cardiology': ('Cardiology (Dil)', Icons.favorite_outline_rounded),
-    'pediatrics': ('Pediatrics (Bachon ka)', Icons.child_care_rounded),
-    'dental': ('Dental (Daant)', Icons.mood_rounded),
-    'dermatology': ('Dermatology (Jild)', Icons.face_retouching_natural_rounded),
-    'ent': ('ENT (Naak, Kaan, Gala)', Icons.hearing_rounded),
-    'ophthalmology': ('Eye / Ophthalmology (Aankhein)', Icons.visibility_outlined),
-    'eye': ('Eye (Aankhein)', Icons.visibility_outlined),
-    'gastroenterology': ('Gastroenterology (Pait)', Icons.medical_information_outlined),
-    'general medicine': ('General Physician / OPD', Icons.medical_services_outlined),
-    'gynecology': ('Gynecology (Khawateen)', Icons.pregnant_woman_rounded),
-    'orthopedics': ('Orthopedics (Haddiyan)', Icons.accessibility_new_rounded),
-    'neurology': ('Neurology (Dimagh / Asaab)', Icons.psychology_outlined),
-    'urology': ('Urology (Gurde)', Icons.water_drop_outlined),
-    'psychiatry': ('Psychiatry (Nafsiyat)', Icons.self_improvement_rounded),
-    'radiology': ('Radiology / X-Ray', Icons.document_scanner_outlined),
+  static const Map<String, IconData> _deptIcons = {
+    'cardiology': Icons.favorite_outline_rounded,
+    'pediatrics': Icons.child_care_rounded,
+    'dental': Icons.mood_rounded,
+    'dermatology': Icons.face_retouching_natural_rounded,
+    'ent': Icons.hearing_rounded,
+    'ophthalmology': Icons.visibility_outlined,
+    'eye': Icons.visibility_outlined,
+    'gastroenterology': Icons.medical_information_outlined,
+    'general': Icons.medical_services_outlined,
+    'gynecology': Icons.pregnant_woman_rounded,
+    'orthopedics': Icons.accessibility_new_rounded,
+    'neurology': Icons.psychology_outlined,
+    'urology': Icons.water_drop_outlined,
+    'psychiatry': Icons.self_improvement_rounded,
+    'radiology': Icons.document_scanner_outlined,
   };
 
   @override
@@ -81,14 +81,12 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
     super.dispose();
   }
 
-  (String, IconData) _metaFor(String rawName) {
+  IconData _iconFor(String rawName) {
     final lower = rawName.trim().toLowerCase();
-    for (final e in _deptMeta.entries) {
-      if (lower == e.key || lower.contains(e.key)) {
-        return e.value;
-      }
+    for (final e in _deptIcons.entries) {
+      if (lower.contains(e.key)) return e.value;
     }
-    return (rawName, Icons.local_hospital_outlined);
+    return Icons.local_hospital_outlined;
   }
 
   Future<void> _selectMaster(MasterDepartmentModel master) async {
@@ -136,7 +134,6 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
       ),
       child: Column(
         children: [
-          // Header card
           Container(
             decoration: const BoxDecoration(
               color: AppColors.surface,
@@ -171,7 +168,7 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Search from list or choose Other to type manually',
+                            'Search from list or choose Other to add manually',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: AppColors.textSecondary,
@@ -192,7 +189,7 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
                   onChanged: (v) =>
                       setState(() => _query = v.trim().toLowerCase()),
                   decoration: InputDecoration(
-                    hintText: 'Search Cardiology, Eye, Dental, Child...',
+                    hintText: 'Search Cardiology, Pediatrics, Dental...',
                     hintStyle: const TextStyle(
                       color: AppColors.textHint,
                       fontSize: 14,
@@ -231,7 +228,6 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
               final hospitalDepts = widget.vm.departments;
               final masters = widget.vm.masterDepartments;
 
-              // Build unified list: master departments + any custom hospital-only departments
               final masterNamesLower =
                   masters.map((m) => m.name.trim().toLowerCase()).toSet();
               final customHospitalDepts = hospitalDepts
@@ -243,9 +239,7 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
 
               final filteredMasters = masters.where((m) {
                 if (_query.isEmpty) return true;
-                final (label, _) = _metaFor(m.name);
-                return label.toLowerCase().contains(_query) ||
-                    m.name.toLowerCase().contains(_query);
+                return m.name.toLowerCase().contains(_query);
               }).toList()
                 ..sort((a, b) => a.name.compareTo(b.name));
 
@@ -257,7 +251,6 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                 children: [
-                  // Inline "Other" expandable card right at top if no matches or toggled
                   _buildOtherCard(),
                   const SizedBox(height: 12),
 
@@ -282,7 +275,6 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
                       );
                     }),
                     ...filteredMasters.map((m) {
-                      final (label, icon) = _metaFor(m.name);
                       final linked = hospitalDepts.firstWhereOrNull(
                         (d) =>
                             d.masterDepartmentId == '${m.id}' ||
@@ -293,9 +285,9 @@ class _DepartmentPickerSheetState extends State<DepartmentPickerSheet> {
                           int.tryParse(linked.departmentId) ==
                               widget.selectedDepartmentId;
                       return _DepartmentRowTile(
-                        title: label,
+                        title: m.name,
                         subtitle: linked != null ? 'Added to hospital' : null,
-                        icon: icon,
+                        icon: _iconFor(m.name),
                         isSelected: isSelected,
                         onTap: () => linked != null
                             ? Navigator.pop(context, linked)

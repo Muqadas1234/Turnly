@@ -28,6 +28,7 @@ import '../views/manager/hospital_suspended_view.dart';
 import '../views/manager/manager_dashboard_view.dart';
 import '../views/manager/setup_flow_view.dart';
 import '../views/manager/doctor_management_view.dart';
+import '../views/manager/doctor_detail_manager_view.dart';
 import '../views/manager/doctor_schedule_view.dart';
 import '../views/manager/leave_holidays_view.dart';
 import '../views/manager/manager_settings_view.dart';
@@ -64,6 +65,7 @@ class AppRoutes {
   static const managerDashboard = '/manager-dashboard';
   static const setupWizard = '/setup-wizard';
   static const doctorManagement = '/doctor-management';
+  static const managerDoctorDetail = '/manager-doctor-detail';
   static const doctorSchedule = '/doctor-schedule';
   static const leaveHolidays = '/leave-holidays';
   static const managerSettings = '/manager-settings';
@@ -102,6 +104,7 @@ class AppPages {
     GetPage(name: AppRoutes.managerDashboard, page: () => const ManagerDashboardView()),
     GetPage(name: AppRoutes.setupWizard, page: () => const SetupFlowView()),
     GetPage(name: AppRoutes.doctorManagement, page: () => const DoctorManagementView()),
+    GetPage(name: AppRoutes.managerDoctorDetail, page: () => const DoctorDetailManagerView()),
     GetPage(name: AppRoutes.doctorSchedule, page: () => const DoctorScheduleView()),
     GetPage(name: AppRoutes.leaveHolidays, page: () => const LeaveHolidaysView()),
     GetPage(name: AppRoutes.managerSettings, page: () => const ManagerSettingsView()),

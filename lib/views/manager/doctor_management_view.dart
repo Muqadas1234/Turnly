@@ -264,6 +264,10 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _DoctorListCard(
                         doctor: doc,
+                        onTap: () => Get.toNamed(
+                          AppRoutes.managerDoctorDetail,
+                          arguments: doc,
+                        )?.then((_) => _refreshAll()),
                         onEdit: () => _openDoctorEditor(existing: doc),
                         onLeave: () => Get.toNamed(
                           AppRoutes.leaveHolidays,
@@ -362,6 +366,7 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
 
 class _DoctorListCard extends StatelessWidget {
   final DoctorModel doctor;
+  final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onLeave;
   final VoidCallback onToggleStatus;
@@ -369,6 +374,7 @@ class _DoctorListCard extends StatelessWidget {
 
   const _DoctorListCard({
     required this.doctor,
+    required this.onTap,
     required this.onEdit,
     required this.onLeave,
     required this.onToggleStatus,
@@ -392,6 +398,7 @@ class _DoctorListCard extends StatelessWidget {
     final onLeaveStatus = doctor.isOnLeave;
 
     return TurnlyCard(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
