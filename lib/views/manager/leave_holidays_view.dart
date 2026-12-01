@@ -152,6 +152,109 @@ class _LeaveHolidaysViewState extends State<LeaveHolidaysView> {
     }
   }
 
+  Future<void> _openSavedLeavesSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+        ),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD5DCE3),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Saved Leaves & Holidays',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Obx(() {
+                final holidays = _vm.hospitalHolidays;
+                final leaves = _vm.doctorLeaves;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                  children: [
+                    ...holidays.map(
+                      (h) => ListTile(
+                        leading: const Icon(
+                          Icons.domain_disabled_rounded,
+                          color: AppColors.error,
+                        ),
+                        title: Text(
+                          h.holidayDate,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          h.title.isNotEmpty ? h.title : 'Hospital Holiday',
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.error,
+                          ),
+                          onPressed: () => _vm.deleteHospitalHoliday(h.id),
+                        ),
+                      ),
+                    ),
+                    ...leaves.map(
+                      (l) => ListTile(
+                        leading: const Icon(
+                          Icons.person_off_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: Text(
+                          l.leaveDate,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text('Dr. ${l.doctorName}'),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.error,
+                          ),
+                          onPressed: () => _vm.deleteDoctorLeave(l.id),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final content = Column(
@@ -337,86 +440,14 @@ class _LeaveHolidaysViewState extends State<LeaveHolidaysView> {
 
                   if (_vm.hospitalHolidays.isNotEmpty ||
                       _vm.doctorLeaves.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    const Text(
-                      'Upcoming Blocked Dates',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._vm.hospitalHolidays.map(
-                      (h) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: TurnlyCard(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.domain_disabled_rounded,
-                                color: AppColors.error,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '${h.holidayDate} • ${h.title.isNotEmpty ? h.title : 'Hospital Holiday'}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  color: AppColors.error,
-                                ),
-                                onPressed: () =>
-                                    _vm.deleteHospitalHoliday(h.id),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    ..._vm.doctorLeaves.map(
-                      (l) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: TurnlyCard(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.person_off_outlined,
-                                color: AppColors.primary,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '${l.leaveDate} • Dr. ${l.doctorName}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  color: AppColors.error,
-                                ),
-                                onPressed: () => _vm.deleteDoctorLeave(l.id),
-                              ),
-                            ],
-                          ),
+                    const SizedBox(height: 12),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _openSavedLeavesSheet,
+                        icon: const Icon(Icons.event_note_rounded, size: 18),
+                        label: Text(
+                          'View Saved Leaves & Holidays (${_vm.doctorLeaves.length + _vm.hospitalHolidays.length})',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),

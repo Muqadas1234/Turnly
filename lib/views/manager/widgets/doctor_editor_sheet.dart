@@ -12,27 +12,26 @@ import '../../../widgets/custom_button.dart';
 import '../../../widgets/custom_text_field.dart';
 import 'department_picker_sheet.dart';
 
-/// Screen 2 from Manager UI: unified Add/Edit Doctor form with inline Department picker sheet,
-/// shared Mon–Sun Days selection, Shift 1 + optional Shift 2, Time per patient, live green token
-/// breakdown box, and "Copy timing and fee from Dr. ...".
+/// Compact 3-Step Add/Edit Doctor Wizard (zero long scroll):
+/// Step 1 of 3: Doctor Info (Name, Gender, Department dropdown, Consultation Fee)
+/// Step 2 of 3: Days & Timing (Mon–Sun pills, Shift 1/2, Slot time, Live token summary)
+/// Step 3 of 3: Optional Details (Photo, Qualification, Experience, PMDC, About) & Save
 class DoctorEditorContent extends StatefulWidget {
   final ManagerViewModel vm;
   final DoctorModel? existing;
-  final String headerSubtitle;
-  final int doctorIndexLabel;
-  final VoidCallback? onDoneViewingList;
+  final String finishButtonLabel;
   final VoidCallback? onSavedAndDone;
   final VoidCallback? onSavedAndAddAnother;
+  final VoidCallback? onBackFromStep1;
 
   const DoctorEditorContent({
     super.key,
     required this.vm,
     this.existing,
-    this.headerSubtitle = 'Doctor Details',
-    this.doctorIndexLabel = 1,
-    this.onDoneViewingList,
+    this.finishButtonLabel = 'Save Doctor',
     this.onSavedAndDone,
     this.onSavedAndAddAnother,
+    this.onBackFromStep1,
   });
 
   @override
@@ -50,7 +49,9 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
     'Sun',
   ];
 
-  final _formKey = GlobalKey<FormState>();
+  int _subStep = 1; // 1 = Info, 2 = Timing, 3 = Optional & Save
+  final _step1Key = GlobalKey<FormState>();
+
   final _nameC = TextEditingController();
   final _feeC = TextEditingController(text: '1500');
   final _specC = TextEditingController();
@@ -62,12 +63,11 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
   String _gender = 'Male';
   int? _deptId;
   String _deptName = '';
-  bool _showOptional = false;
   bool _saving = false;
   String? _photoBase64;
   Uint8List? _photoBytes;
 
-  // Unified timing state
+  // Timing state
   final Set<String> _selectedDays = {'Mon', 'Tue', 'Wed', 'Fri'};
   TimeOfDay _shift1Start = const TimeOfDay(hour: 17, minute: 0);
   TimeOfDay _shift1End = const TimeOfDay(hour: 21, minute: 0);
@@ -183,39 +183,10 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       _shiftMinutes(_shift1Start, _shift1End) +
       (_hasSecondShift ? _shiftMinutes(_shift2Start, _shift2End) : 0);
 
-  int get _calculatedTokens {
-    if (_slotMinutes <= 0) return 0;
-    return _totalWorkingMinutes ~/ _slotMinutes;
-  }
+  int get _calculatedTokens =>
+      _slotMinutes <= 0 ? 0 : (_totalWorkingMinutes ~/ _slotMinutes);
 
   int get _effectiveTokens => _customLoweredTokens ?? _calculatedTokens;
-
-  void _copyFromDoctor(DoctorModel source) {
-    setState(() {
-      if (source.fee > 0) _feeC.text = source.fee.toString();
-      if (source.scheduleDays.isNotEmpty) {
-        _selectedDays
-          ..clear()
-          ..addAll(source.scheduleDays.map(_shortDay));
-      }
-      _slotMinutes = source.avgConsultMinutes > 0 ? source.avgConsultMinutes : 10;
-      if (source.scheduleFrom != null) {
-        _shift1Start = _parseTime(source.scheduleFrom!, _shift1Start);
-      }
-      if (source.scheduleTo != null) {
-        _shift1End = _parseTime(source.scheduleTo!, _shift1End);
-      }
-      _customLoweredTokens = null;
-    });
-    _loadExistingShifts(source.id);
-    Get.snackbar(
-      'Copied',
-      'Copied timing and fee from Dr. ${source.name}',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.primaryExtraLight,
-      colorText: AppColors.primaryDark,
-    );
-  }
 
   Future<void> _pickDepartment() async {
     final picked = await DepartmentPickerSheet.show(
@@ -304,8 +275,8 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
     ctrl.dispose();
   }
 
-  Future<void> _submit({required bool addAnother}) async {
-    if (!_formKey.currentState!.validate()) return;
+  void _nextFromStep1() {
+    if (!_step1Key.currentState!.validate()) return;
     if (_deptId == null) {
       Get.snackbar(
         'Department required',
@@ -315,6 +286,10 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       );
       return;
     }
+    setState(() => _subStep = 2);
+  }
+
+  void _nextFromStep2() {
     if (_selectedDays.isEmpty) {
       Get.snackbar(
         'Select working days',
@@ -334,7 +309,10 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       );
       return;
     }
+    setState(() => _subStep = 3);
+  }
 
+  Future<void> _submit({required bool addAnother}) async {
     setState(() => _saving = true);
     try {
       final exp = int.tryParse(_expC.text.trim());
@@ -363,10 +341,12 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       final advance = widget.vm.defaultAdvanceBookingDays.value;
       final totalTokensPerDay = _effectiveTokens > 0 ? _effectiveTokens : 1;
       final shift1Tokens = _hasSecondShift
-          ? (_shiftMinutes(_shift1Start, _shift1End) ~/ _slotMinutes).clamp(1, 200)
+          ? (_shiftMinutes(_shift1Start, _shift1End) ~/ _slotMinutes)
+              .clamp(1, 200)
           : totalTokensPerDay;
       final shift2Tokens = _hasSecondShift
-          ? (_shiftMinutes(_shift2Start, _shift2End) ~/ _slotMinutes).clamp(1, 200)
+          ? (_shiftMinutes(_shift2Start, _shift2End) ~/ _slotMinutes)
+              .clamp(1, 200)
           : 0;
 
       final shiftsPayload = <Map<String, dynamic>>[];
@@ -411,72 +391,88 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
 
   void _resetForNextDoctor() {
     setState(() {
+      _subStep = 1;
       _nameC.clear();
+      _feeC.text = '1500';
       _specC.clear();
       _qualC.clear();
       _expC.clear();
       _pmdcC.clear();
       _aboutC.clear();
+      _deptId = null;
+      _deptName = '';
       _photoBase64 = null;
       _photoBytes = null;
       _customLoweredTokens = null;
+      _hasSecondShift = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final copyCandidate = widget.existing == null && widget.vm.doctors.isNotEmpty
-        ? widget.vm.doctors.first
-        : null;
-    final hours = (_totalWorkingMinutes / 60).toStringAsFixed(
-      _totalWorkingMinutes % 60 == 0 ? 0 : 1,
-    );
-    final walkin = widget.vm.defaultWalkinTokens.value;
-    final online = (_effectiveTokens - walkin).clamp(0, _effectiveTokens);
+    const labels = [
+      '1. Doctor Details',
+      '2. Days & Timings',
+      '3. Extra Details & Save',
+    ];
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Clean compact step bar inside Add Doctor
+        Row(
+          children: List.generate(3, (idx) {
+            final active = idx + 1 <= _subStep;
+            return Expanded(
+              child: Container(
+                height: 6,
+                margin: EdgeInsets.only(right: idx < 2 ? 6 : 0),
+                decoration: BoxDecoration(
+                  color: active ? AppColors.primary : const Color(0xFFE1E8EE),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              labels[_subStep - 1],
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primaryDark,
+              ),
+            ),
+            Text(
+              'Part $_subStep of 3',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        if (_subStep == 1) _buildStep1DoctorInfo(),
+        if (_subStep == 2) _buildStep2Timing(),
+        if (_subStep == 3) _buildStep3OptionalAndSave(),
+      ],
+    );
+  }
+
+  // ---------------- PART 1 OF 3: DOCTOR INFO ----------------
+  Widget _buildStep1DoctorInfo() {
     return Form(
-      key: _formKey,
+      key: _step1Key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (copyCandidate != null) ...[
-            InkWell(
-              onTap: () => _copyFromDoctor(copyCandidate),
-              borderRadius: BorderRadius.circular(24),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.primary),
-                ),
-                child: Center(
-                  child: Text(
-                    'Copy timing and fee from Dr. ${copyCandidate.name}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDark,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-
-          const Text(
-            'DOCTOR DETAILS',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-              color: AppColors.primaryDark,
-            ),
-          ),
-          const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -578,7 +574,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                           child: Text(
                             _deptName.isNotEmpty
                                 ? _deptName
-                                : 'Tap to choose (15+ departments)',
+                                : 'Tap to choose department',
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: _deptName.isNotEmpty
@@ -604,6 +600,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                   label: 'Consultation fee (Rs)',
                   hint: '2000',
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim()) ?? 0;
                     return n <= 0 ? 'Enter consultation fee' : null;
@@ -612,85 +609,154 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
               ],
             ),
           ),
-
           const SizedBox(height: 18),
-          const Text(
-            'TIMING',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-              color: AppColors.primaryDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Days',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+          Row(
+            children: [
+              if (widget.onBackFromStep1 != null) ...[
+                SizedBox(
+                  height: 52,
+                  child: OutlinedButton(
+                    onPressed: widget.onBackFromStep1,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      side: const BorderSide(color: AppColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                    ),
+                    child: const Text('Back'),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 8,
-                  children: _weekDays.map((day) {
-                    final on = _selectedDays.contains(day);
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          if (on) {
-                            _selectedDays.remove(day);
-                          } else {
-                            _selectedDays.add(day);
-                          }
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: on ? AppColors.primary : const Color(0xFFF3F6F9),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          day,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: on ? Colors.white : AppColors.textPrimary,
-                          ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: CustomButton(
+                  label: 'Next: Days & Timing',
+                  onPressed: _nextFromStep1,
+                  icon: Icons.arrow_forward_rounded,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- PART 2 OF 3: DAYS & TIMING ----------------
+  Widget _buildStep2Timing() {
+    final hours = (_totalWorkingMinutes / 60).toStringAsFixed(
+      _totalWorkingMinutes % 60 == 0 ? 0 : 1,
+    );
+    final walkin = widget.vm.defaultWalkinTokens.value;
+    final online = (_effectiveTokens - walkin).clamp(0, _effectiveTokens);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Working Days',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 8,
+                children: _weekDays.map((day) {
+                  final on = _selectedDays.contains(day);
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        if (on) {
+                          _selectedDays.remove(day);
+                        } else {
+                          _selectedDays.add(day);
+                        }
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: on ? AppColors.primary : const Color(0xFFF3F6F9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        day,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: on ? Colors.white : AppColors.textPrimary,
                         ),
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              _ShiftTimeRow(
+                title: 'Shift 1',
+                start: _fmt12(_shift1Start),
+                end: _fmt12(_shift1End),
+                onPickStart: () async {
+                  final t = await showTimePicker(
+                    context: context,
+                    initialTime: _shift1Start,
+                  );
+                  if (t != null) {
+                    setState(() {
+                      _shift1Start = t;
+                      _customLoweredTokens = null;
+                    });
+                  }
+                },
+                onPickEnd: () async {
+                  final t = await showTimePicker(
+                    context: context,
+                    initialTime: _shift1End,
+                  );
+                  if (t != null) {
+                    setState(() {
+                      _shift1End = t;
+                      _customLoweredTokens = null;
+                    });
+                  }
+                },
+              ),
+              if (_hasSecondShift) ...[
+                const SizedBox(height: 12),
                 _ShiftTimeRow(
-                  title: 'Shift 1',
-                  start: _fmt12(_shift1Start),
-                  end: _fmt12(_shift1End),
+                  title: 'Shift 2',
+                  start: _fmt12(_shift2Start),
+                  end: _fmt12(_shift2End),
+                  onRemove: () => setState(() {
+                    _hasSecondShift = false;
+                    _customLoweredTokens = null;
+                  }),
                   onPickStart: () async {
                     final t = await showTimePicker(
                       context: context,
-                      initialTime: _shift1Start,
+                      initialTime: _shift2Start,
                     );
                     if (t != null) {
                       setState(() {
-                        _shift1Start = t;
+                        _shift2Start = t;
                         _customLoweredTokens = null;
                       });
                     }
@@ -698,296 +764,291 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                   onPickEnd: () async {
                     final t = await showTimePicker(
                       context: context,
-                      initialTime: _shift1End,
+                      initialTime: _shift2End,
                     );
                     if (t != null) {
                       setState(() {
-                        _shift1End = t;
+                        _shift2End = t;
                         _customLoweredTokens = null;
                       });
                     }
                   },
                 ),
-                if (_hasSecondShift) ...[
-                  const SizedBox(height: 12),
-                  _ShiftTimeRow(
-                    title: 'Shift 2',
-                    start: _fmt12(_shift2Start),
-                    end: _fmt12(_shift2End),
-                    onRemove: () => setState(() {
-                      _hasSecondShift = false;
-                      _customLoweredTokens = null;
-                    }),
-                    onPickStart: () async {
-                      final t = await showTimePicker(
-                        context: context,
-                        initialTime: _shift2Start,
-                      );
-                      if (t != null) {
-                        setState(() {
-                          _shift2Start = t;
+              ] else
+                TextButton(
+                  onPressed: () => setState(() => _hasSecondShift = true),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: const Text(
+                    '+ Add second shift',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                'Time per patient',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [5, 10, 15, 20].map((m) {
+                  final on = _slotMinutes == m;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: m == 20 ? 0 : 6),
+                      child: InkWell(
+                        onTap: () => setState(() {
+                          _slotMinutes = m;
                           _customLoweredTokens = null;
-                        });
-                      }
-                    },
-                    onPickEnd: () async {
-                      final t = await showTimePicker(
-                        context: context,
-                        initialTime: _shift2End,
-                      );
-                      if (t != null) {
-                        setState(() {
-                          _shift2End = t;
-                          _customLoweredTokens = null;
-                        });
-                      }
-                    },
-                  ),
-                ] else
-                  TextButton(
-                    onPressed: () => setState(() => _hasSecondShift = true),
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    child: const Text(
-                      '+ Add second shift',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Time per patient',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [5, 10, 15, 20].map((m) {
-                    final on = _slotMinutes == m;
-                    return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(right: m == 20 ? 0 : 6),
-                        child: InkWell(
-                          onTap: () => setState(() {
-                            _slotMinutes = m;
-                            _customLoweredTokens = null;
-                          }),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              color: on
-                                  ? AppColors.primary
-                                  : const Color(0xFFF3F6F9),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$m min',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                  color: on ? Colors.white : AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
+                        }),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: on
+                                ? AppColors.primary
+                                : const Color(0xFFF3F6F9),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EF),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFC2E7D0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$_effectiveTokens tokens per day',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0E6B47),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '$hours hours at $_slotMinutes min = $_calculatedTokens. $online online, $walkin walk-in.',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF1F7A57),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: _showLowerTokensDialog,
-                        child: const Text(
-                          'Lower the number',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0E6B47),
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                InkWell(
-                  onTap: () => setState(() => _showOptional = !_showOptional),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'More details (optional)',
+                          child: Center(
+                            child: Text(
+                              '$m min',
                               style: TextStyle(
-                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
+                                fontSize: 13,
+                                color: on ? Colors.white : AppColors.textPrimary,
                               ),
                             ),
-                            Text(
-                              'Photo, qualification, PMDC no.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                      Icon(
-                        _showOptional ? Icons.remove : Icons.add,
-                        color: AppColors.primary,
-                      ),
-                    ],
-                  ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF7EF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFC2E7D0)),
                 ),
-                if (_showOptional) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      GestureDetector(
-                        onTap: _pickPhoto,
-                        child: CircleAvatar(
-                          radius: 26,
-                          backgroundColor: AppColors.primaryExtraLight,
-                          backgroundImage: _photoBytes != null
-                              ? MemoryImage(_photoBytes!)
-                              : null,
-                          child: _photoBytes == null
-                              ? const Icon(
-                                  Icons.add_a_photo_rounded,
-                                  color: AppColors.primary,
-                                  size: 20,
-                                )
-                              : null,
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$_effectiveTokens tokens per day',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0E6B47),
                       ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Tap to upload doctor photo',
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$hours hours at $_slotMinutes min = $_calculatedTokens. $online online, $walkin walk-in.',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF1F7A57),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: _showLowerTokensDialog,
+                      child: const Text(
+                        'Lower the number',
                         style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0E6B47),
+                          decoration: TextDecoration.underline,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  CustomTextField(
-                    controller: _qualC,
-                    label: 'Qualification',
-                    hint: 'MBBS, FCPS',
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: _specC,
-                    label: 'Specialization (Optional)',
-                    hint: 'e.g., Interventional Cardiologist',
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: _expC,
-                    label: 'Experience (Years)',
-                    hint: '8',
-                    keyboardType: TextInputType.number,
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: _pmdcC,
-                    label: 'PMDC Number',
-                    hint: '12345-S',
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: _aboutC,
-                    label: 'About Doctor',
-                    hint: 'Short bio for patients',
-                    textInputAction: TextInputAction.done,
-                  ),
-                ],
-              ],
-            ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 20),
-          CustomButton(
-            label: widget.existing != null
-                ? 'Save Changes'
-                : 'Save and Add Another Doctor',
-            isLoading: _saving,
-            onPressed: () => _submit(addAnother: widget.existing == null),
-          ),
-          if (widget.existing == null) ...[
-            const SizedBox(height: 10),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
             SizedBox(
-              width: double.infinity,
-              height: 48,
+              height: 52,
               child: OutlinedButton(
-                onPressed: _saving ? null : () => _submit(addAnother: false),
+                onPressed: () => setState(() => _subStep = 1),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primaryDark,
-                  side: const BorderSide(color: AppColors.primary),
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                 ),
-                child: const Text(
-                  'Save & View Doctors List',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+                child: const Text('Back'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: CustomButton(
+                label: 'Next: Save Options',
+                onPressed: _nextFromStep2,
+                icon: Icons.arrow_forward_rounded,
               ),
             ),
           ],
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------- PART 3 OF 3: OPTIONAL DETAILS & SAVE ----------------
+  Widget _buildStep3OptionalAndSave() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: _pickPhoto,
+                    child: CircleAvatar(
+                      radius: 26,
+                      backgroundColor: AppColors.primaryExtraLight,
+                      backgroundImage:
+                          _photoBytes != null ? MemoryImage(_photoBytes!) : null,
+                      child: _photoBytes == null
+                          ? const Icon(
+                              Icons.add_a_photo_rounded,
+                              color: AppColors.primary,
+                              size: 20,
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Optional Details (Skip if not needed right now)',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                controller: _qualC,
+                label: 'Qualification',
+                hint: 'MBBS, FCPS',
+              ),
+              const SizedBox(height: 10),
+              CustomTextField(
+                controller: _specC,
+                label: 'Specialization',
+                hint: 'e.g., Interventional Cardiologist',
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomTextField(
+                      controller: _expC,
+                      label: 'Experience (Yrs)',
+                      hint: '8',
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: CustomTextField(
+                      controller: _pmdcC,
+                      label: 'PMDC No.',
+                      hint: '12345-S',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              CustomTextField(
+                controller: _aboutC,
+                label: 'About Doctor',
+                hint: 'Short bio for patients',
+                textInputAction: TextInputAction.done,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        CustomButton(
+          label: widget.existing != null
+              ? 'Save Changes'
+              : widget.finishButtonLabel,
+          isLoading: _saving,
+          onPressed: () => _submit(addAnother: false),
+          icon: Icons.check_rounded,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                onPressed: _saving ? null : () => setState(() => _subStep = 2),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                ),
+                child: const Text('Back'),
+              ),
+            ),
+            if (widget.existing == null) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: _saving ? null : () => _submit(addAnother: true),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryDark,
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Save & Add Another Doctor',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }

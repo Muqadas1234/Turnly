@@ -111,9 +111,16 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
                 child: DoctorEditorContent(
                   vm: _vm,
                   existing: existing,
+                  finishButtonLabel: 'Save Doctor',
                   onSavedAndDone: () => Navigator.pop(ctx),
                   onSavedAndAddAnother: () {
-                    // Sheet stays open and clears for adding the next doctor smoothly
+                    Get.snackbar(
+                      'Doctor added',
+                      'Ready to add next doctor.',
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: Colors.green.shade50,
+                      colorText: Colors.green.shade900,
+                    );
                   },
                 ),
               ),
