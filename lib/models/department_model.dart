@@ -81,3 +81,27 @@ class DepartmentModel {
     };
   }
 }
+
+/// Approved department template from Admin's master list.
+class MasterDepartmentModel {
+  final int id;
+  final String name;
+  final String iconKey;
+  final bool alreadyAdded;
+
+  const MasterDepartmentModel({
+    required this.id,
+    required this.name,
+    this.iconKey = 'general',
+    this.alreadyAdded = false,
+  });
+
+  factory MasterDepartmentModel.fromMap(Map<String, dynamic> map) {
+    return MasterDepartmentModel(
+      id: int.tryParse((map['id'] ?? '').toString()) ?? 0,
+      name: (map['name'] ?? '').toString(),
+      iconKey: (map['icon_key'] ?? map['iconKey'] ?? 'general').toString(),
+      alreadyAdded: map['already_added'] == true || map['alreadyAdded'] == true,
+    );
+  }
+}

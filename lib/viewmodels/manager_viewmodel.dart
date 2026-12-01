@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../models/department_model.dart';
+import '../models/doctor_model.dart';
 import '../models/hospital_model.dart';
+import '../models/manager_portal_models.dart';
 import '../services/api_service.dart';
+import '../services/manager_api.dart';
 import '../utils/routes.dart';
 
 /// ViewModel for the manager screens: holds state (Rx) and business logic.
@@ -110,7 +113,11 @@ class ManagerViewModel extends GetxController {
     final status = hosp.status.trim().toLowerCase();
     if (status == 'approved') {
       stopStatusPolling();
-      Get.offAllNamed(AppRoutes.managerDashboard);
+      if (!hosp.setupCompleted) {
+        Get.offAllNamed(AppRoutes.setupWizard);
+      } else {
+        Get.offAllNamed(AppRoutes.managerDashboard);
+      }
     } else if (status == 'rejected') {
       stopStatusPolling();
       isResubmitting.value = true;
@@ -230,6 +237,16 @@ class ManagerViewModel extends GetxController {
     managerNameC.clear();
     managerEmailC.clear();
     managerPhoneC.clear();
+    departments.clear();
+    masterDepartments.clear();
+    doctors.clear();
+    doctorWarnings.clear();
+    doctorLeaves.clear();
+    hospitalHolidays.clear();
+    totalDoctors.value = 0;
+    totalDepartments.value = 0;
+    summaryTodaysTokens.value = 0;
+    doctorsOnLeaveToday.value = 0;
   }
 
   @override
@@ -603,6 +620,588 @@ class ManagerViewModel extends GetxController {
       );
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  // =========================================================================
+  // REDESIGNED MANAGER PORTAL STATE & ACTIONS (Steps 3–9)
+  // =========================================================================
+
+  // Dashboard Summary
+  final totalDoctors = 0.obs;
+  final totalDepartments = 0.obs;
+  final summaryTodaysTokens = 0.obs;
+  final doctorsOnLeaveToday = 0.obs;
+  final doctorWarnings = <Map<String, dynamic>>[].obs;
+  final isPortalLoading = false.obs;
+
+  // Master Departments & Doctors
+  final masterDepartments = <MasterDepartmentModel>[].obs;
+  final doctors = <DoctorModel>[].obs;
+
+  // Leaves & Holidays
+  final doctorLeaves = <DoctorLeaveModel>[].obs;
+  final hospitalHolidays = <HospitalHolidayModel>[].obs;
+
+  // Token Settings
+  final tokenSettings = const TokenSettingsModel().obs;
+
+  void _showFeedback(String title, String message, {bool isError = false}) {
+    Get.snackbar(
+      title,
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(14),
+      backgroundColor: isError ? Colors.red.shade50 : Colors.green.shade50,
+      colorText: isError ? Colors.red.shade900 : Colors.green.shade900,
+    );
+  }
+
+  Future<void> loadDashboardSummary() async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.getDashboardSummary();
+      if (res['success'] == true && res['summary'] is Map) {
+        final s = Map<String, dynamic>.from(res['summary'] as Map);
+        totalDoctors.value = _dashboardInt(s['total_doctors']);
+        totalDepartments.value = _dashboardInt(s['total_departments']);
+        summaryTodaysTokens.value = _dashboardInt(s['todays_tokens']);
+        doctorsOnLeaveToday.value = _dashboardInt(s['doctors_on_leave_today']);
+        final rawWarnings = s['warnings'];
+        if (rawWarnings is List) {
+          doctorWarnings.assignAll(
+            rawWarnings.whereType<Map>().map(
+              (w) => Map<String, dynamic>.from(w),
+            ),
+          );
+        } else {
+          doctorWarnings.clear();
+        }
+      }
+    } catch (_) {
+      // Keep cached values when offline
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> updateHospitalProfile(
+    Map<String, dynamic> payload, {
+    bool silent = false,
+  }) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.updateHospitalProfile(payload);
+      if (res['success'] == true) {
+        final raw = res['hospital'];
+        if (raw is Map) {
+          currentHospital.value = HospitalModel.fromMap(
+            Map<String, dynamic>.from(raw),
+          );
+        }
+        if (!silent) {
+          _showFeedback('Saved', 'Hospital details updated successfully.');
+        }
+        return true;
+      }
+      _showFeedback(
+        'Could not save',
+        (res['message'] ?? 'Failed to update hospital profile.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Please check your internet connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> completeSetupWizard() async {
+    return updateHospitalProfile({'setup_completed': true}, silent: true);
+  }
+
+  Future<void> loadMasterDepartments({String? search}) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.getMasterDepartments(search: search);
+      if (res['success'] == true && res['master_departments'] is List) {
+        final list = (res['master_departments'] as List)
+            .whereType<Map>()
+            .map(
+              (e) => MasterDepartmentModel.fromMap(
+                Map<String, dynamic>.from(e),
+              ),
+            )
+            .toList();
+        masterDepartments.assignAll(list);
+      }
+    } catch (_) {
+      // Ignore offline errors
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> addDepartmentsBulk(List<int> masterDepartmentIds) async {
+    if (masterDepartmentIds.isEmpty) return false;
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.addDepartmentsBulk(masterDepartmentIds);
+      if (res['success'] == true) {
+        await loadDepartments();
+        await loadMasterDepartments();
+        _showFeedback(
+          'Departments added',
+          '${masterDepartmentIds.length} department(s) added to your hospital.',
+        );
+        return true;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not add departments.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> requestOtherDepartment({
+    required String name,
+    String? description,
+  }) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.requestOtherDepartment(
+        name: name.trim(),
+        description: description?.trim(),
+      );
+      if (res['success'] == true) {
+        await loadDepartments();
+        await loadMasterDepartments();
+        _showFeedback(
+          'Sent for approval',
+          '"${name.trim()}" was submitted to Admin for approval.',
+        );
+        return true;
+      }
+      _showFeedback(
+        'Request failed',
+        (res['message'] ?? 'Could not submit department request.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> deleteDepartment(String departmentId) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.deleteDepartment(departmentId);
+      if (res['success'] == true) {
+        departments.removeWhere((d) => d.departmentId == departmentId);
+        await loadMasterDepartments();
+        _showFeedback('Deleted', 'Department removed successfully.');
+        return true;
+      }
+      _showFeedback(
+        'Cannot delete',
+        (res['message'] ?? 'Department could not be deleted.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<void> loadDoctors({int? departmentId, String? search}) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.getDoctors(
+        departmentId: departmentId,
+        search: search,
+      );
+      if (res['success'] == true && res['doctors'] is List) {
+        final list = (res['doctors'] as List)
+            .whereType<Map>()
+            .map((e) => DoctorModel.fromMap(Map<String, dynamic>.from(e)))
+            .toList();
+        doctors.assignAll(list);
+      }
+    } catch (_) {
+      // Keep existing doctors list
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<DoctorModel?> createDoctor(Map<String, dynamic> payload) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.createDoctor(payload);
+      if (res['success'] == true && res['doctor'] is Map) {
+        final created = DoctorModel.fromMap(
+          Map<String, dynamic>.from(res['doctor'] as Map),
+        );
+        doctors.insert(0, created);
+        _showFeedback('Doctor added', 'Dr. ${created.name} added.');
+        return created;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not save doctor.').toString(),
+        isError: true,
+      );
+      return null;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return null;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<DoctorModel?> updateDoctor(
+    int doctorId,
+    Map<String, dynamic> payload,
+  ) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.updateDoctor(doctorId, payload);
+      if (res['success'] == true && res['doctor'] is Map) {
+        final updated = DoctorModel.fromMap(
+          Map<String, dynamic>.from(res['doctor'] as Map),
+        );
+        final idx = doctors.indexWhere((d) => d.id == doctorId);
+        if (idx != -1) doctors[idx] = updated;
+        _showFeedback('Updated', 'Dr. ${updated.name} updated.');
+        return updated;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not update doctor.').toString(),
+        isError: true,
+      );
+      return null;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return null;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> toggleDoctorLeave(DoctorModel doctor) async {
+    final target = doctor.isOnLeave ? 'available' : 'on_leave';
+    try {
+      final res = await ManagerApi.toggleDoctorStatus(
+        doctor.id,
+        leaveStatus: target,
+      );
+      if (res['success'] == true) {
+        await loadDoctors();
+        _showFeedback(
+          'Status updated',
+          'Dr. ${doctor.name} is now ${target == 'available' ? 'Available' : 'On Leave'}.',
+        );
+        return true;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not update doctor status.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    }
+  }
+
+  Future<bool> deleteDoctor(int doctorId) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.deleteDoctor(doctorId);
+      if (res['success'] == true) {
+        doctors.removeWhere((d) => d.id == doctorId);
+        _showFeedback('Deleted', 'Doctor removed.');
+        return true;
+      }
+      _showFeedback(
+        'Cannot delete',
+        (res['message'] ?? 'Could not delete doctor.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<List<DoctorScheduleModel>> loadDoctorSchedules(int doctorId) async {
+    try {
+      final res = await ManagerApi.getDoctorSchedules(doctorId);
+      if (res['success'] == true && res['schedules'] is List) {
+        return (res['schedules'] as List)
+            .whereType<Map>()
+            .map(
+              (e) => DoctorScheduleModel.fromMap(Map<String, dynamic>.from(e)),
+            )
+            .toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<bool> saveDoctorSchedules(
+    int doctorId,
+    List<Map<String, dynamic>> shifts,
+  ) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.saveDoctorSchedules(doctorId, shifts);
+      if (res['success'] == true) {
+        await loadDoctors();
+        await loadDashboardSummary();
+        _showFeedback('Schedule saved', 'Doctor schedule updated successfully.');
+        return true;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not save schedule.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<void> loadLeavesAndHolidays() async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.getLeavesAndHolidays();
+      if (res['success'] == true) {
+        if (res['doctor_leaves'] is List) {
+          doctorLeaves.assignAll(
+            (res['doctor_leaves'] as List)
+                .whereType<Map>()
+                .map(
+                  (e) =>
+                      DoctorLeaveModel.fromMap(Map<String, dynamic>.from(e)),
+                )
+                .toList(),
+          );
+        }
+        if (res['holidays'] is List) {
+          hospitalHolidays.assignAll(
+            (res['holidays'] as List)
+                .whereType<Map>()
+                .map(
+                  (e) =>
+                      HospitalHolidayModel.fromMap(Map<String, dynamic>.from(e)),
+                )
+                .toList(),
+          );
+        }
+      }
+    } catch (_) {
+      // Keep local list
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> saveDoctorLeaves({
+    required int doctorId,
+    required List<String> dates,
+    String? reason,
+  }) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.saveDoctorLeaves(
+        doctorId: doctorId,
+        dates: dates,
+        reason: reason,
+      );
+      if (res['success'] == true) {
+        await loadLeavesAndHolidays();
+        _showFeedback('Leaves saved', 'Doctor leave dates updated.');
+        return true;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not save leaves.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> deleteDoctorLeave(int id) async {
+    try {
+      final res = await ManagerApi.deleteDoctorLeave(id);
+      if (res['success'] == true) {
+        doctorLeaves.removeWhere((l) => l.id == id);
+        _showFeedback('Removed', 'Leave date removed.');
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> addHospitalHolidays({
+    required List<String> dates,
+    String? title,
+  }) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.addHospitalHolidays(
+        dates: dates,
+        title: title,
+      );
+      if (res['success'] == true) {
+        await loadLeavesAndHolidays();
+        _showFeedback('Holidays saved', 'Hospital holiday dates saved.');
+        return true;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not save holidays.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
+    }
+  }
+
+  Future<bool> deleteHospitalHoliday(int id) async {
+    try {
+      final res = await ManagerApi.deleteHospitalHoliday(id);
+      if (res['success'] == true) {
+        hospitalHolidays.removeWhere((h) => h.id == id);
+        _showFeedback('Removed', 'Holiday removed.');
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> loadTokenSettings() async {
+    try {
+      final res = await ManagerApi.getTokenSettings();
+      if (res['success'] == true && res['settings'] is Map) {
+        tokenSettings.value = TokenSettingsModel.fromMap(
+          Map<String, dynamic>.from(res['settings'] as Map),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> updateTokenSettings(Map<String, dynamic> payload) async {
+    isPortalLoading.value = true;
+    try {
+      final res = await ManagerApi.updateTokenSettings(payload);
+      if (res['success'] == true && res['settings'] is Map) {
+        tokenSettings.value = TokenSettingsModel.fromMap(
+          Map<String, dynamic>.from(res['settings'] as Map),
+        );
+        _showFeedback('Saved', 'Settings updated successfully.');
+        return true;
+      }
+      _showFeedback(
+        'Error',
+        (res['message'] ?? 'Could not update settings.').toString(),
+        isError: true,
+      );
+      return false;
+    } catch (_) {
+      _showFeedback(
+        'No internet',
+        'Check your connection and try again.',
+        isError: true,
+      );
+      return false;
+    } finally {
+      isPortalLoading.value = false;
     }
   }
 }
