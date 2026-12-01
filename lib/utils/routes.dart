@@ -26,8 +26,10 @@ import '../views/manager/registration_rejected_view.dart';
 import '../views/manager/manage_departments_view.dart';
 import '../views/manager/hospital_suspended_view.dart';
 import '../views/manager/manager_dashboard_view.dart';
+import '../views/manager/setup_flow_view.dart';
 import '../views/manager/doctor_management_view.dart';
 import '../views/manager/doctor_schedule_view.dart';
+import '../views/manager/leave_holidays_view.dart';
 import '../views/manager/queue_control_view.dart';
 import '../views/admin/admin_panel_view.dart';
 import '../views/admin/platform_stats_view.dart';
@@ -59,8 +61,10 @@ class AppRoutes {
   static const manageDepartments = '/manage-departments';
   static const hospitalSuspended = '/hospital-suspended';
   static const managerDashboard = '/manager-dashboard';
+  static const setupWizard = '/setup-wizard';
   static const doctorManagement = '/doctor-management';
   static const doctorSchedule = '/doctor-schedule';
+  static const leaveHolidays = '/leave-holidays';
   static const queueControl = '/queue-control';
   static const adminPanel = '/admin-panel';
   static const platformStats = '/platform-stats';
@@ -94,8 +98,10 @@ class AppPages {
     GetPage(name: AppRoutes.manageDepartments, page: () => const ManageDepartmentsView()),
     GetPage(name: AppRoutes.hospitalSuspended, page: () => const HospitalSuspendedView()),
     GetPage(name: AppRoutes.managerDashboard, page: () => const ManagerDashboardView()),
+    GetPage(name: AppRoutes.setupWizard, page: () => const SetupFlowView()),
     GetPage(name: AppRoutes.doctorManagement, page: () => const DoctorManagementView()),
     GetPage(name: AppRoutes.doctorSchedule, page: () => const DoctorScheduleView()),
+    GetPage(name: AppRoutes.leaveHolidays, page: () => const LeaveHolidaysView()),
     GetPage(name: AppRoutes.queueControl, page: () => const QueueControlView()),
     GetPage(name: AppRoutes.adminPanel, page: () => const AdminPanelView()),
     GetPage(name: AppRoutes.platformStats, page: () => const PlatformStatsView()),

@@ -113,7 +113,11 @@ class ManagerViewModel extends GetxController {
     final status = hosp.status.trim().toLowerCase();
     if (status == 'approved') {
       stopStatusPolling();
-      Get.offAllNamed(AppRoutes.managerDashboard);
+      if (!hosp.setupCompleted) {
+        Get.offAllNamed(AppRoutes.setupWizard);
+      } else {
+        Get.offAllNamed(AppRoutes.managerDashboard);
+      }
     } else if (status == 'rejected') {
       stopStatusPolling();
       isResubmitting.value = true;
@@ -631,6 +635,10 @@ class ManagerViewModel extends GetxController {
   final doctorWarnings = <Map<String, dynamic>>[].obs;
   final isPortalLoading = false.obs;
 
+  // Global defaults set in Hospital Info (Step 1) and applied to new doctors
+  final defaultWalkinTokens = 4.obs;
+  final defaultAdvanceBookingDays = 3.obs;
+
   // Master Departments & Doctors
   final masterDepartments = <MasterDepartmentModel>[].obs;
   final doctors = <DoctorModel>[].obs;
@@ -774,6 +782,31 @@ class ManagerViewModel extends GetxController {
     } finally {
       isPortalLoading.value = false;
     }
+  }
+
+  /// Ensures a master department is linked to this hospital (silently adding it if needed)
+  /// and returns its [DepartmentModel] for doctor assignment.
+  Future<DepartmentModel?> ensureDepartmentForMaster(
+    MasterDepartmentModel master,
+  ) async {
+    final existing = departments.firstWhereOrNull(
+      (d) =>
+          d.masterDepartmentId == '${master.id}' ||
+          d.name.toLowerCase() == master.name.toLowerCase(),
+    );
+    if (existing != null) return existing;
+
+    final res = await ManagerApi.addDepartmentsBulk([master.id]);
+    if (res['success'] == true) {
+      await loadDepartments();
+      await loadMasterDepartments();
+      return departments.firstWhereOrNull(
+        (d) =>
+            d.masterDepartmentId == '${master.id}' ||
+            d.name.toLowerCase() == master.name.toLowerCase(),
+      );
+    }
+    return null;
   }
 
   Future<bool> requestOtherDepartment({
