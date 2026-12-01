@@ -6,7 +6,7 @@ import '../../utils/app_assets.dart';
 import '../../utils/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 
-/// Clean, simple animated healthcare splash screen.
+/// Clean, minimalist, modern animated healthcare splash screen.
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
 
@@ -28,7 +28,7 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
 
     _introCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 850),
     )..forward();
 
     _pulseCtrl = AnimationController(
@@ -41,7 +41,7 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
       CurvedAnimation(parent: _introCtrl, curve: Curves.easeOutBack),
     );
     _slideUp = Tween<Offset>(
-      begin: const Offset(0, 0.25),
+      begin: const Offset(0, 0.22),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _introCtrl, curve: Curves.easeOutCubic),
@@ -51,7 +51,7 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
   }
 
   Future<void> _boot() async {
-    await Future<void>.delayed(const Duration(milliseconds: 2100));
+    await Future<void>.delayed(const Duration(milliseconds: 2000));
     if (!mounted) return;
     Get.find<AuthViewModel>().checkAuth();
   }
@@ -66,82 +66,84 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
-        child: Stack(
-          children: [
-            // Soft ambient circles
-            Positioned(
-              top: -80,
-              right: -60,
-              child: Container(
-                width: 240,
-                height: 240,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.06),
+      backgroundColor: AppColors.surface,
+      body: Stack(
+        children: [
+          // Soft ambient teal glow top-right
+          Positioned(
+            top: -110,
+            right: -90,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.primaryLight.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
                 ),
               ),
             ),
-            Positioned(
-              bottom: -90,
-              left: -70,
-              child: Container(
-                width: 260,
-                height: 260,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
+          ),
+          // Soft ambient teal glow bottom-left
+          Positioned(
+            bottom: -120,
+            left: -90,
+            child: Container(
+              width: 320,
+              height: 320,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.12),
+                    Colors.transparent,
+                  ],
                 ),
               ),
             ),
-            SafeArea(
-              child: Column(
-                children: [
-                  const Spacer(flex: 3),
-                  Center(
-                    child: FadeTransition(
-                      opacity: _fade,
-                      child: ScaleTransition(
-                        scale: _scale,
-                        child: AnimatedBuilder(
-                          animation: _pulseCtrl,
-                          builder: (_, child) {
-                            final glow = 0.12 + (_pulseCtrl.value * 0.12);
-                            return Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white.withValues(alpha: glow),
-                              ),
-                              child: child,
-                            );
-                          },
-                          child: Container(
-                            width: 96,
-                            height: 96,
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                const Spacer(flex: 3),
+                Center(
+                  child: FadeTransition(
+                    opacity: _fade,
+                    child: ScaleTransition(
+                      scale: _scale,
+                      child: AnimatedBuilder(
+                        animation: _pulseCtrl,
+                        builder: (_, child) {
+                          final ringAlpha = 0.08 + (_pulseCtrl.value * 0.10);
+                          return Container(
+                            padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(28),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x33000000),
-                                  blurRadius: 24,
-                                  offset: Offset(0, 10),
-                                ),
-                              ],
+                              shape: BoxShape.circle,
+                              color: AppColors.primary
+                                  .withValues(alpha: ringAlpha),
                             ),
-                            child: Center(
-                              child: SvgPicture.asset(
-                                AppAssets.ticketIcon,
-                                width: 48,
-                                height: 48,
-                                colorFilter: const ColorFilter.mode(
-                                  AppColors.primary,
-                                  BlendMode.srcIn,
-                                ),
+                            child: child,
+                          );
+                        },
+                        child: Container(
+                          width: 92,
+                          height: 92,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGradient,
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: AppColors.primaryShadow,
+                          ),
+                          child: Center(
+                            child: SvgPicture.asset(
+                              AppAssets.ticketIcon,
+                              width: 44,
+                              height: 44,
+                              colorFilter: const ColorFilter.mode(
+                                Colors.white,
+                                BlendMode.srcIn,
                               ),
                             ),
                           ),
@@ -149,59 +151,59 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 26),
-                  FadeTransition(
-                    opacity: _fade,
-                    child: SlideTransition(
-                      position: _slideUp,
-                      child: Column(
-                        children: [
-                          const Text(
-                            'Turnly',
-                            style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: -0.6,
-                            ),
+                ),
+                const SizedBox(height: 24),
+                FadeTransition(
+                  opacity: _fade,
+                  child: SlideTransition(
+                    position: _slideUp,
+                    child: const Column(
+                      children: [
+                        Text(
+                          'Turnly',
+                          style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.7,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Smart Hospital Queue & OPD Tokens',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.85),
-                            ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Smart Hospital Queue & OPD Tokens',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                  const Spacer(flex: 4),
-                  SizedBox(
-                    width: 26,
-                    height: 26,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.6,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
+                ),
+                const Spacer(flex: 4),
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: AppColors.primary,
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'No more waiting in lines',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.white.withValues(alpha: 0.72),
-                      fontWeight: FontWeight.w500,
-                    ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Wait smart, stay home',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textHint,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 36),
-                ],
-              ),
+                ),
+                const SizedBox(height: 36),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

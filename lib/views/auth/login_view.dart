@@ -44,227 +44,250 @@ class _LoginViewState extends State<LoginView> {
     final authVm = Get.find<AuthViewModel>();
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
-        child: Column(
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        TurnlyBackButton(
-                          dark: true,
-                          onTap: () =>
-                              Get.offAllNamed(AppRoutes.roleSelection),
-                        ),
-                        const Spacer(),
-                        Obx(() {
-                          final isManager =
-                              authVm.selectedRole.value == 'manager';
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SvgPicture.asset(
-                                  isManager
-                                      ? AppAssets.hospitalManagerIcon
-                                      : AppAssets.userIcon,
-                                  width: 14,
-                                  height: 14,
-                                  colorFilter: const ColorFilter.mode(
-                                      Colors.white, BlendMode.srcIn),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isManager ? 'Hospital Manager' : 'Patient',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    const Text(
-                      'Welcome back',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Sign in to book OPD tokens and track live queues.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: Colors.white.withValues(alpha: 0.88),
-                      ),
-                    ),
+      backgroundColor: AppColors.surface,
+      body: Stack(
+        children: [
+          Positioned(
+            top: -110,
+            right: -90,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.primaryLight.withValues(alpha: 0.13),
+                    Colors.transparent,
                   ],
                 ),
               ),
             ),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(32)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight - 52),
-                        child: IntrinsicHeight(
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight - 38),
+                    child: IntrinsicHeight(
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Top Bar
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Log in to your account',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                  ),
+                                TurnlyBackButton(
+                                  onTap: () =>
+                                      Get.offAllNamed(AppRoutes.roleSelection),
                                 ),
-                                const SizedBox(height: 20),
-                                CustomTextField(
-                                  controller: _emailC,
-                                  label: 'Email address',
-                                  hint: 'you@example.com',
-                                  prefixIcon: Icons.mail_outline_rounded,
-                                  keyboardType: TextInputType.emailAddress,
-                                  validator: (v) {
-                                    if (v == null || v.trim().isEmpty) {
-                                      return 'Email is required';
-                                    }
-                                    if (!GetUtils.isEmail(v.trim())) {
-                                      return 'Enter a valid email';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                                const SizedBox(height: 18),
-                                CustomTextField(
-                                  controller: _passwordC,
-                                  label: 'Password',
-                                  hint: 'Enter your password',
-                                  prefixIcon: Icons.lock_outline_rounded,
-                                  obscureText: _obscure,
-                                  textInputAction: TextInputAction.done,
-                                  onSubmitted: (_) => _submit(),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscure
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: AppColors.textHint,
+                                Obx(() {
+                                  final isManager =
+                                      authVm.selectedRole.value == 'manager';
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryExtraLight,
+                                      borderRadius: BorderRadius.circular(20),
                                     ),
-                                    onPressed: () =>
-                                        setState(() => _obscure = !_obscure),
-                                  ),
-                                  validator: (v) {
-                                    if (v == null || v.isEmpty) {
-                                      return 'Password is required';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                                const SizedBox(height: 12),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: GestureDetector(
-                                    onTap: () =>
-                                        Get.toNamed(AppRoutes.forgotPassword),
-                                    child: const Padding(
-                                      padding:
-                                          EdgeInsets.symmetric(vertical: 4),
-                                      child: Text(
-                                        'Forgot password?',
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SvgPicture.asset(
+                                          isManager
+                                              ? AppAssets.hospitalManagerIcon
+                                              : AppAssets.userIcon,
+                                          width: 14,
+                                          height: 14,
+                                          colorFilter: const ColorFilter.mode(
+                                            AppColors.primaryDark,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          isManager
+                                              ? 'Hospital Manager'
+                                              : 'Patient',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primaryDark,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                            const SizedBox(height: 26),
+
+                            const Text(
+                              'Welcome back',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Sign in to book OPD tokens and track live queues.',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+
+                            // Sleek Segmented Pill Switcher (Log in / Sign up)
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F8),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(11),
+                                        boxShadow: AppColors.softShadow,
+                                      ),
+                                      child: const Text(
+                                        'Log in',
+                                        textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w700,
                                           fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.textPrimary,
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 26),
-                                Obx(() => CustomButton(
-                                      label: 'Log in',
-                                      isLoading: authVm.isLoading.value,
-                                      onPressed: _submit,
-                                    )),
-                                const Spacer(),
-                                const SizedBox(height: 24),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Row(
-                                    children: [
-                                      Icon(Icons.shield_outlined,
-                                          size: 18, color: AppColors.primary),
-                                      SizedBox(width: 10),
-                                      Expanded(
+                                  Expanded(
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () =>
+                                          Get.offNamed(AppRoutes.signup),
+                                      child: const Padding(
+                                        padding:
+                                            EdgeInsets.symmetric(vertical: 10),
                                         child: Text(
-                                          'Secured with encrypted authentication & live hospital alerts.',
+                                          'Sign up',
+                                          textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
                                             color: AppColors.textSecondary,
                                           ),
                                         ),
                                       ),
-                                    ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+
+                            CustomTextField(
+                              controller: _emailC,
+                              label: 'Email address',
+                              hint: 'you@example.com',
+                              prefixIcon: Icons.mail_outline_rounded,
+                              keyboardType: TextInputType.emailAddress,
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) {
+                                  return 'Email is required';
+                                }
+                                if (!GetUtils.isEmail(v.trim())) {
+                                  return 'Enter a valid email';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 18),
+                            CustomTextField(
+                              controller: _passwordC,
+                              label: 'Password',
+                              hint: 'Enter your password',
+                              prefixIcon: Icons.lock_outline_rounded,
+                              obscureText: _obscure,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _submit(),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscure
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: AppColors.textHint,
+                                ),
+                                onPressed: () =>
+                                    setState(() => _obscure = !_obscure),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) {
+                                  return 'Password is required';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: GestureDetector(
+                                onTap: () =>
+                                    Get.toNamed(AppRoutes.forgotPassword),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 4),
+                                  child: Text(
+                                    'Forgot password?',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 18),
-                                CustomTextButton(
-                                  leadText: "Don't have an account? ",
-                                  actionText: 'Sign up',
-                                  onTap: () => Get.offNamed(AppRoutes.signup),
-                                ),
-                                const SizedBox(height: 6),
-                              ],
+                              ),
                             ),
-                          ),
+
+                            const Spacer(),
+                            const SizedBox(height: 24),
+
+                            Obx(() => CustomButton(
+                                  label: 'Log in',
+                                  isLoading: authVm.isLoading.value,
+                                  onPressed: _submit,
+                                )),
+                            const SizedBox(height: 16),
+                            CustomTextButton(
+                              leadText: "Don't have an account? ",
+                              actionText: 'Sign up',
+                              onTap: () => Get.offNamed(AppRoutes.signup),
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
+                    ),
+                  ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

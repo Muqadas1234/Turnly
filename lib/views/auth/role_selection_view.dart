@@ -6,322 +6,297 @@ import '../../utils/app_assets.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../viewmodels/auth_viewmodel.dart';
-import '../../widgets/mobile_ui.dart';
+import '../../widgets/custom_button.dart';
 
-class RoleSelectionView extends StatelessWidget {
+class RoleSelectionView extends StatefulWidget {
   const RoleSelectionView({super.key});
 
   @override
+  State<RoleSelectionView> createState() => _RoleSelectionViewState();
+}
+
+class _RoleSelectionViewState extends State<RoleSelectionView> {
+  String _selected = 'patient';
+
+  void _continue() {
+    Get.find<AuthViewModel>().selectedRole.value = _selected;
+    Get.toNamed(AppRoutes.login);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isPatient = _selected == 'patient';
+
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
-        child: Column(
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.3),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Center(
-                        child: SvgPicture.asset(
-                          AppAssets.ticketIcon,
-                          width: 36,
-                          height: 36,
-                          colorFilter: const ColorFilter.mode(
-                              Colors.white, BlendMode.srcIn),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Welcome to Turnly',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Select how you would like to continue',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: Colors.white.withValues(alpha: 0.86),
-                      ),
-                    ),
+      backgroundColor: AppColors.surface,
+      body: Stack(
+        children: [
+          Positioned(
+            top: -110,
+            right: -80,
+            child: Container(
+              width: 280,
+              height: 280,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.primaryLight.withValues(alpha: 0.14),
+                    Colors.transparent,
                   ],
                 ),
               ),
             ),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(32)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight - 50),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight - 48),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Brand Badge
+                          Row(
                             children: [
-                              const Text(
-                                'CHOOSE YOUR PORTAL',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.1,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              _RoleCard(
-                                iconAsset: AppAssets.userIcon,
-                                title: 'Patient',
-                                subtitle:
-                                    'Book OPD tokens from home, track live queue & get alerted.',
-                                badgeText: 'Book & Track',
-                                accentColor: AppColors.primary,
-                                accentBg: AppColors.primaryExtraLight,
-                                onTap: () {
-                                  Get.find<AuthViewModel>()
-                                      .selectedRole
-                                      .value = 'patient';
-                                  Get.toNamed(AppRoutes.login);
-                                },
-                              ),
-                              const SizedBox(height: 14),
-                              _RoleCard(
-                                iconAsset: AppAssets.hospitalManagerIcon,
-                                title: 'Hospital Manager',
-                                subtitle:
-                                    'Register your hospital, manage doctors & control live queues.',
-                                badgeText: 'Clinic Portal',
-                                accentColor: AppColors.skyBlue,
-                                accentBg: AppColors.skyBlueBg,
-                                onTap: () {
-                                  Get.find<AuthViewModel>()
-                                      .selectedRole
-                                      .value = 'manager';
-                                  Get.toNamed(AppRoutes.login);
-                                },
-                              ),
-                              const SizedBox(height: 22),
-                              Row(
-                                children: [
-                                  _miniHighlight(Icons.flash_on_rounded,
-                                      'Instant Tokens', AppColors.primary),
-                                  const SizedBox(width: 8),
-                                  _miniHighlight(Icons.radar_rounded,
-                                      'Live Sync', AppColors.skyBlue),
-                                  const SizedBox(width: 8),
-                                  _miniHighlight(Icons.verified_rounded,
-                                      'Verified', AppColors.successDark),
-                                ],
-                              ),
-                              const Spacer(),
-                              const SizedBox(height: 20),
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
+                                width: 42,
+                                height: 42,
                                 decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(16),
+                                  gradient: AppColors.primaryGradient,
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: AppColors.primaryShadow,
                                 ),
-                                child: const Row(
-                                  children: [
-                                    Icon(Icons.verified_user_outlined,
-                                        size: 19, color: AppColors.primary),
-                                    SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Privacy first: We store only your name, email & tokens — never medical records.',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                          height: 1.4,
-                                        ),
-                                      ),
+                                child: Center(
+                                  child: SvgPicture.asset(
+                                    AppAssets.ticketIcon,
+                                    width: 22,
+                                    height: 22,
+                                    colorFilter: const ColorFilter.mode(
+                                      Colors.white,
+                                      BlendMode.srcIn,
                                     ),
-                                  ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text(
+                                'Turnly',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+                          const SizedBox(height: 30),
 
-  Widget _miniHighlight(IconData icon, String label, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+                          const Text(
+                            'How will you\nuse Turnly?',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              height: 1.18,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Choose your portal below to continue to your account.',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              color: AppColors.textSecondary,
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+
+                          _SelectableRoleCard(
+                            iconAsset: AppAssets.userIcon,
+                            title: 'Patient',
+                            subtitle:
+                                'Book OPD tokens from home, track live queue progress & get turn alerts.',
+                            tag: 'For Patients & Families',
+                            selected: isPatient,
+                            onTap: () => setState(() => _selected = 'patient'),
+                          ),
+                          const SizedBox(height: 16),
+                          _SelectableRoleCard(
+                            iconAsset: AppAssets.hospitalManagerIcon,
+                            title: 'Hospital Manager',
+                            subtitle:
+                                'Register your hospital, manage doctors & call waiting patients live.',
+                            tag: 'For Clinics & Hospitals',
+                            selected: !isPatient,
+                            onTap: () => setState(() => _selected = 'manager'),
+                          ),
+
+                          const Spacer(),
+                          const SizedBox(height: 28),
+
+                          CustomButton(
+                            label: isPatient
+                                ? 'Continue as Patient'
+                                : 'Continue as Manager',
+                            icon: Icons.arrow_forward_rounded,
+                            onPressed: _continue,
+                          ),
+                          const SizedBox(height: 16),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.lock_outline_rounded,
+                                  size: 14, color: AppColors.textHint),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Private & secure · Only your name, email & tokens are stored.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textHint,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _RoleCard extends StatelessWidget {
+class _SelectableRoleCard extends StatelessWidget {
   final String iconAsset;
   final String title;
   final String subtitle;
-  final String badgeText;
-  final Color accentColor;
-  final Color accentBg;
+  final String tag;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _RoleCard({
+  const _SelectableRoleCard({
     required this.iconAsset,
     required this.title,
     required this.subtitle,
-    required this.badgeText,
-    required this.accentColor,
-    required this.accentBg,
+    required this.tag,
+    required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TurnlyCard(
+    return GestureDetector(
       onTap: onTap,
-      padding: const EdgeInsets.all(16),
-      radius: 20,
-      color: AppColors.background,
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: AppColors.softShadow,
-            ),
-            child: Center(
-              child: SvgPicture.asset(
-                iconAsset,
-                width: 26,
-                height: 26,
-                colorFilter: ColorFilter.mode(accentColor, BlendMode.srcIn),
-              ),
-            ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primaryExtraLight : AppColors.background,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: selected ? AppColors.primary : const Color(0xFFE5ECF2),
+            width: selected ? 2 : 1.2,
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: accentBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        badgeText,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: accentColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                    height: 1.38,
+          boxShadow: selected ? AppColors.softShadow : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: selected ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: selected ? null : AppColors.softShadow,
+              ),
+              child: Center(
+                child: SvgPicture.asset(
+                  iconAsset,
+                  width: 26,
+                  height: 26,
+                  colorFilter: ColorFilter.mode(
+                    selected ? Colors.white : AppColors.primaryDark,
+                    BlendMode.srcIn,
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(11),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tag.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                      color: selected
+                          ? AppColors.primaryDark
+                          : AppColors.textHint,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 14,
-              color: accentColor,
+            const SizedBox(width: 10),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 24,
+              height: 24,
+              margin: const EdgeInsets.only(top: 4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? AppColors.primary : Colors.white,
+                border: Border.all(
+                  color: selected ? AppColors.primary : AppColors.border,
+                  width: 1.8,
+                ),
+              ),
+              child: selected
+                  ? const Icon(Icons.check_rounded,
+                      size: 15, color: Colors.white)
+                  : null,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
