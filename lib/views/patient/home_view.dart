@@ -19,10 +19,10 @@ class HomeView extends StatefulWidget {
 class _HomeViewState extends State<HomeView> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    PatientHomeTab(),
-    MyTokensView(),
-    ProfileView(),
+  late final List<Widget> _screens = [
+    const PatientHomeTab(),
+    MyTokensView(onBack: () => setState(() => _currentIndex = 0)),
+    const ProfileView(),
   ];
 
   Worker? _tabWorker;

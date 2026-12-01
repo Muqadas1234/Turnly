@@ -12,7 +12,9 @@ import '../../widgets/mobile_ui.dart';
 import 'my_token_view.dart';
 
 class MyTokensView extends StatefulWidget {
-  const MyTokensView({super.key});
+  final VoidCallback? onBack;
+
+  const MyTokensView({super.key, this.onBack});
 
   @override
   State<MyTokensView> createState() => _MyTokensViewState();
@@ -46,6 +48,7 @@ class _MyTokensViewState extends State<MyTokensView> {
 
   @override
   Widget build(BuildContext context) {
+    final showBack = widget.onBack != null || Navigator.canPop(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -56,14 +59,35 @@ class _MyTokensViewState extends State<MyTokensView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'My Tokens',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.3,
-                  ),
+                Row(
+                  children: [
+                    if (showBack) ...[
+                      TurnlyBackButton(
+                        dark: true,
+                        onTap: () {
+                          if (Navigator.canPop(context)) {
+                            Navigator.of(context).pop();
+                          } else if (widget.onBack != null) {
+                            widget.onBack!();
+                          } else {
+                            Get.offAllNamed(AppRoutes.home);
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    const Expanded(
+                      child: Text(
+                        'My Tokens',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(

@@ -354,6 +354,9 @@ class ApiService {
     required int doctorId,
     String? date,
     int? familyMemberId,
+    String? patientName,
+    int? patientAge,
+    String? patientPhone,
     String? priorityCategory,
     String? notes,
   }) async {
@@ -364,7 +367,13 @@ class ApiService {
         'doctor_id': doctorId,
         if (date != null && date.isNotEmpty) 'date': date,
         if (familyMemberId != null) 'family_member_id': familyMemberId,
-        if (priorityCategory != null && priorityCategory.isNotEmpty) 'priority_category': priorityCategory,
+        if (patientName != null && patientName.trim().isNotEmpty)
+          'patient_name': patientName.trim(),
+        if (patientAge != null && patientAge > 0) 'patient_age': patientAge,
+        if (patientPhone != null && patientPhone.trim().isNotEmpty)
+          'patient_phone': patientPhone.trim(),
+        if (priorityCategory != null && priorityCategory.isNotEmpty)
+          'priority_category': priorityCategory,
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       }),
     );
