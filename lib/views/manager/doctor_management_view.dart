@@ -106,23 +106,20 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                child: DoctorEditorContent(
-                  vm: _vm,
-                  existing: existing,
-                  finishButtonLabel: 'Save Doctor',
-                  onSavedAndDone: () => Navigator.pop(ctx),
-                  onSavedAndAddAnother: () {
-                    Get.snackbar(
-                      'Doctor added',
-                      'Ready to add next doctor.',
-                      snackPosition: SnackPosition.BOTTOM,
-                      backgroundColor: Colors.green.shade50,
-                      colorText: Colors.green.shade900,
-                    );
-                  },
-                ),
+              child: DoctorEditorContent(
+                vm: _vm,
+                existing: existing,
+                finishButtonLabel: 'Save Doctor',
+                onSavedAndDone: () => Navigator.pop(ctx),
+                onSavedAndAddAnother: () {
+                  Get.snackbar(
+                    'Doctor added',
+                    'Ready to add next doctor.',
+                    snackPosition: SnackPosition.BOTTOM,
+                    backgroundColor: Colors.green.shade50,
+                    colorText: Colors.green.shade900,
+                  );
+                },
               ),
             ),
           ],

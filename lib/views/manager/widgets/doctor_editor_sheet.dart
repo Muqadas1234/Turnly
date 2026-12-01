@@ -12,10 +12,10 @@ import '../../../widgets/custom_button.dart';
 import '../../../widgets/custom_text_field.dart';
 import 'department_picker_sheet.dart';
 
-/// Compact 3-Step Add/Edit Doctor Wizard (zero long scroll):
-/// Step 1 of 3: Doctor Info (Name, Gender, Department dropdown, Consultation Fee)
-/// Step 2 of 3: Days & Timing (Mon–Sun pills, Shift 1/2, Slot time, Live token summary)
-/// Step 3 of 3: Optional Details (Photo, Qualification, Experience, PMDC, About) & Save
+/// Balanced 2-Part Add/Edit Doctor Flow with docked bottom navigation bar:
+/// - Part 1 of 2: Identity (Photo, Name, Gender) + Specialty & Fee (Department, Fee, Qualification)
+/// - Part 2 of 2: Schedule (Days, Shift 1/2, Time/patient, Live Tokens) + Optional PMDC/About
+/// Always fills its parent cleanly without dead empty space under buttons.
 class DoctorEditorContent extends StatefulWidget {
   final ManagerViewModel vm;
   final DoctorModel? existing;
@@ -49,13 +49,13 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
     'Sun',
   ];
 
-  int _subStep = 1; // 1 = Info, 2 = Timing, 3 = Optional & Save
+  int _subStep = 1; // 1 = Details, 2 = Timing & Save
   final _step1Key = GlobalKey<FormState>();
 
   final _nameC = TextEditingController();
   final _feeC = TextEditingController(text: '1500');
-  final _specC = TextEditingController();
   final _qualC = TextEditingController();
+  final _specC = TextEditingController();
   final _expC = TextEditingController();
   final _pmdcC = TextEditingController();
   final _aboutC = TextEditingController();
@@ -63,6 +63,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
   String _gender = 'Male';
   int? _deptId;
   String _deptName = '';
+  bool _showExtraOptional = false;
   bool _saving = false;
   String? _photoBase64;
   Uint8List? _photoBytes;
@@ -156,8 +157,8 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
   void dispose() {
     _nameC.dispose();
     _feeC.dispose();
-    _specC.dispose();
     _qualC.dispose();
+    _specC.dispose();
     _expC.dispose();
     _pmdcC.dispose();
     _aboutC.dispose();
@@ -275,7 +276,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
     ctrl.dispose();
   }
 
-  void _nextFromStep1() {
+  void _nextToTiming() {
     if (!_step1Key.currentState!.validate()) return;
     if (_deptId == null) {
       Get.snackbar(
@@ -289,7 +290,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
     setState(() => _subStep = 2);
   }
 
-  void _nextFromStep2() {
+  Future<void> _submit({required bool addAnother}) async {
     if (_selectedDays.isEmpty) {
       Get.snackbar(
         'Select working days',
@@ -309,10 +310,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       );
       return;
     }
-    setState(() => _subStep = 3);
-  }
 
-  Future<void> _submit({required bool addAnother}) async {
     setState(() => _saving = true);
     try {
       final exp = int.tryParse(_expC.text.trim());
@@ -394,8 +392,8 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       _subStep = 1;
       _nameC.clear();
       _feeC.text = '1500';
-      _specC.clear();
       _qualC.clear();
+      _specC.clear();
       _expC.clear();
       _pmdcC.clear();
       _aboutC.clear();
@@ -405,84 +403,244 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       _photoBytes = null;
       _customLoweredTokens = null;
       _hasSecondShift = false;
+      _showExtraOptional = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    const labels = [
-      '1. Doctor Details',
-      '2. Days & Timings',
-      '3. Extra Details & Save',
-    ];
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Clean compact step bar inside Add Doctor
-        Row(
-          children: List.generate(3, (idx) {
-            final active = idx + 1 <= _subStep;
-            return Expanded(
-              child: Container(
-                height: 6,
-                margin: EdgeInsets.only(right: idx < 2 ? 6 : 0),
-                decoration: BoxDecoration(
-                  color: active ? AppColors.primary : const Color(0xFFE1E8EE),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            children: [
+              Row(
+                children: List.generate(2, (idx) {
+                  final active = idx + 1 <= _subStep;
+                  return Expanded(
+                    child: Container(
+                      height: 6,
+                      margin: EdgeInsets.only(right: idx == 0 ? 6 : 0),
+                      decoration: BoxDecoration(
+                        color:
+                            active ? AppColors.primary : const Color(0xFFE1E8EE),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  );
+                }),
               ),
-            );
-          }),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _subStep == 1
+                        ? '1. Doctor Details & Fee'
+                        : '2. Schedule & Save',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  Text(
+                    'Part $_subStep of 2',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              labels[_subStep - 1],
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primaryDark,
-              ),
-            ),
-            Text(
-              'Part $_subStep of 3',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+            child: _subStep == 1 ? _buildPart1Details() : _buildPart2Timing(),
+          ),
         ),
-        const SizedBox(height: 12),
-
-        if (_subStep == 1) _buildStep1DoctorInfo(),
-        if (_subStep == 2) _buildStep2Timing(),
-        if (_subStep == 3) _buildStep3OptionalAndSave(),
+        _buildDockedFooter(),
       ],
     );
   }
 
-  // ---------------- PART 1 OF 3: DOCTOR INFO ----------------
-  Widget _buildStep1DoctorInfo() {
+  Widget _buildDockedFooter() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: _subStep == 1
+            ? Row(
+                children: [
+                  if (widget.onBackFromStep1 != null) ...[
+                    SizedBox(
+                      height: 52,
+                      child: OutlinedButton(
+                        onPressed: widget.onBackFromStep1,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                        ),
+                        child: const Text('Back'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: CustomButton(
+                      label: 'Next: Days & Timing',
+                      onPressed: _nextToTiming,
+                      icon: Icons.arrow_forward_rounded,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      SizedBox(
+                        height: 52,
+                        child: OutlinedButton(
+                          onPressed:
+                              _saving ? null : () => setState(() => _subStep = 1),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                          ),
+                          child: const Text('Back'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomButton(
+                          label: widget.existing != null
+                              ? 'Save Changes'
+                              : widget.finishButtonLabel,
+                          isLoading: _saving,
+                          onPressed: () => _submit(addAnother: false),
+                          icon: Icons.check_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (widget.existing == null) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed:
+                            _saving ? null : () => _submit(addAnother: true),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryDark,
+                          side: const BorderSide(color: AppColors.primary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Save & Add Another Doctor',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+      ),
+    );
+  }
+
+  // ---------------- PART 1 OF 2: DOCTOR DETAILS + FEE ----------------
+  Widget _buildPart1Details() {
     return Form(
       key: _step1Key,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(color: AppColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: _pickPhoto,
+                      child: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: AppColors.primaryExtraLight,
+                        backgroundImage: _photoBytes != null
+                            ? MemoryImage(_photoBytes!)
+                            : null,
+                        child: _photoBytes == null
+                            ? const Icon(
+                                Icons.add_a_photo_rounded,
+                                color: AppColors.primary,
+                                size: 22,
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Doctor Identity',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Tap circle to upload photo (optional)',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 CustomTextField(
                   controller: _nameC,
                   label: 'Doctor name',
@@ -506,7 +664,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                     final selected = _gender == g;
                     return Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(right: g == 'Male' ? 8 : 0),
+                        padding: EdgeInsets.only(right: g == 'Male' ? 10 : 0),
                         child: InkWell(
                           onTap: () => setState(() => _gender = g),
                           borderRadius: BorderRadius.circular(12),
@@ -540,7 +698,22 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 14),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 const Text(
                   'Department',
                   style: TextStyle(
@@ -574,7 +747,9 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                           child: Text(
                             _deptName.isNotEmpty
                                 ? _deptName
-                                : 'Tap to choose department',
+                                : 'Tap to search or choose department',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: _deptName.isNotEmpty
@@ -588,64 +763,48 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                         ),
                         const Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          color: AppColors.textSecondary,
+                          color: AppColors.primary,
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                CustomTextField(
-                  controller: _feeC,
-                  label: 'Consultation fee (Rs)',
-                  hint: '2000',
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  validator: (v) {
-                    final n = int.tryParse((v ?? '').trim()) ?? 0;
-                    return n <= 0 ? 'Enter consultation fee' : null;
-                  },
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _feeC,
+                        label: 'Fee (Rs)',
+                        hint: '2000',
+                        keyboardType: TextInputType.number,
+                        validator: (v) {
+                          final n = int.tryParse((v ?? '').trim()) ?? 0;
+                          return n <= 0 ? 'Required' : null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _qualC,
+                        label: 'Qualification',
+                        hint: 'MBBS, FCPS',
+                        textInputAction: TextInputAction.done,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              if (widget.onBackFromStep1 != null) ...[
-                SizedBox(
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: widget.onBackFromStep1,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                    ),
-                    child: const Text('Back'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: CustomButton(
-                  label: 'Next: Days & Timing',
-                  onPressed: _nextFromStep1,
-                  icon: Icons.arrow_forward_rounded,
-                ),
-              ),
-            ],
           ),
         ],
       ),
     );
   }
 
-  // ---------------- PART 2 OF 3: DAYS & TIMING ----------------
-  Widget _buildStep2Timing() {
+  // ---------------- PART 2 OF 2: TIMING + OPTIONAL ----------------
+  Widget _buildPart2Timing() {
     final hours = (_totalWorkingMinutes / 60).toStringAsFixed(
       _totalWorkingMinutes % 60 == 0 ? 0 : 1,
     );
@@ -656,10 +815,10 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.border),
           ),
           child: Column(
@@ -668,14 +827,14 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
               const Text(
                 'Working Days',
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Wrap(
-                spacing: 6,
+                spacing: 8,
                 runSpacing: 8,
                 children: _weekDays.map((day) {
                   final on = _selectedDays.contains(day);
@@ -696,7 +855,7 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                       ),
                       decoration: BoxDecoration(
                         color: on ? AppColors.primary : const Color(0xFFF3F6F9),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(11),
                       ),
                       child: Text(
                         day,
@@ -783,12 +942,12 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               const Text(
                 'Time per patient',
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -798,20 +957,20 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                   final on = _slotMinutes == m;
                   return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(right: m == 20 ? 0 : 6),
+                      padding: EdgeInsets.only(right: m == 20 ? 0 : 8),
                       child: InkWell(
                         onTap: () => setState(() {
                           _slotMinutes = m;
                           _customLoweredTokens = null;
                         }),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(11),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
                           decoration: BoxDecoration(
                             color: on
                                 ? AppColors.primary
                                 : const Color(0xFFF3F6F9),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                           ),
                           child: Center(
                             child: Text(
@@ -841,33 +1000,38 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '$_effectiveTokens tokens per day',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0E6B47),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$_effectiveTokens tokens per day',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0E6B47),
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: _showLowerTokensDialog,
+                          child: const Text(
+                            'Lower number',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0E6B47),
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '$hours hours at $_slotMinutes min = $_calculatedTokens. $online online, $walkin walk-in.',
+                      '$hours hrs at $_slotMinutes min = $_calculatedTokens · $online online, $walkin walk-in',
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: Color(0xFF1F7A57),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    GestureDetector(
-                      onTap: _showLowerTokensDialog,
-                      child: const Text(
-                        'Lower the number',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0E6B47),
-                          decoration: TextDecoration.underline,
-                        ),
                       ),
                     ),
                   ],
@@ -876,179 +1040,77 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            SizedBox(
-              height: 52,
-              child: OutlinedButton(
-                onPressed: () => setState(() => _subStep = 1),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                ),
-                child: const Text('Back'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: CustomButton(
-                label: 'Next: Save Options',
-                onPressed: _nextFromStep2,
-                icon: Icons.arrow_forward_rounded,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ---------------- PART 3 OF 3: OPTIONAL DETAILS & SAVE ----------------
-  Widget _buildStep3OptionalAndSave() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+        const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.border),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: _pickPhoto,
-                    child: CircleAvatar(
-                      radius: 26,
-                      backgroundColor: AppColors.primaryExtraLight,
-                      backgroundImage:
-                          _photoBytes != null ? MemoryImage(_photoBytes!) : null,
-                      child: _photoBytes == null
-                          ? const Icon(
-                              Icons.add_a_photo_rounded,
-                              color: AppColors.primary,
-                              size: 20,
-                            )
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Optional Details (Skip if not needed right now)',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+              InkWell(
+                onTap: () =>
+                    setState(() => _showExtraOptional = !_showExtraOptional),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'More optional details (PMDC, Experience, About)',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              CustomTextField(
-                controller: _qualC,
-                label: 'Qualification',
-                hint: 'MBBS, FCPS',
-              ),
-              const SizedBox(height: 10),
-              CustomTextField(
-                controller: _specC,
-                label: 'Specialization',
-                hint: 'e.g., Interventional Cardiologist',
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: CustomTextField(
-                      controller: _expC,
-                      label: 'Experience (Yrs)',
-                      hint: '8',
-                      keyboardType: TextInputType.number,
+                    Icon(
+                      _showExtraOptional ? Icons.remove : Icons.add,
+                      color: AppColors.primary,
+                      size: 20,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: CustomTextField(
-                      controller: _pmdcC,
-                      label: 'PMDC No.',
-                      hint: '12345-S',
+                  ],
+                ),
+              ),
+              if (_showExtraOptional) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _expC,
+                        label: 'Experience (Yrs)',
+                        hint: '8',
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              CustomTextField(
-                controller: _aboutC,
-                label: 'About Doctor',
-                hint: 'Short bio for patients',
-                textInputAction: TextInputAction.done,
-              ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: CustomTextField(
+                        controller: _pmdcC,
+                        label: 'PMDC No.',
+                        hint: '12345-S',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: _specC,
+                  label: 'Sub-specialty',
+                  hint: 'e.g., Interventional Cardiologist',
+                ),
+                const SizedBox(height: 10),
+                CustomTextField(
+                  controller: _aboutC,
+                  label: 'About Doctor',
+                  hint: 'Short bio for patients',
+                  textInputAction: TextInputAction.done,
+                ),
+              ],
             ],
           ),
-        ),
-        const SizedBox(height: 18),
-        CustomButton(
-          label: widget.existing != null
-              ? 'Save Changes'
-              : widget.finishButtonLabel,
-          isLoading: _saving,
-          onPressed: () => _submit(addAnother: false),
-          icon: Icons.check_rounded,
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            SizedBox(
-              height: 48,
-              child: OutlinedButton(
-                onPressed: _saving ? null : () => setState(() => _subStep = 2),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                ),
-                child: const Text('Back'),
-              ),
-            ),
-            if (widget.existing == null) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _saving ? null : () => _submit(addAnother: true),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryDark,
-                      side: const BorderSide(color: AppColors.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Save & Add Another',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
         ),
       ],
     );
@@ -1082,7 +1144,7 @@ class _ShiftTimeRow extends StatelessWidget {
             Text(
               title,
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -1102,7 +1164,7 @@ class _ShiftTimeRow extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -1144,30 +1206,39 @@ class _BoxTimePicker extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           color: const Color(0xFFF3F6F9),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFE7EDF3)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+            const Icon(
+              Icons.access_time_rounded,
+              size: 18,
+              color: AppColors.primary,
             ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

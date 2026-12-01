@@ -13,10 +13,10 @@ import '../../widgets/custom_text_field.dart';
 import '../../widgets/mobile_ui.dart';
 import 'widgets/doctor_editor_sheet.dart';
 
-/// Balanced 3-Step Manager Setup Flow (2 sections per screen — fills screen cleanly without long scroll):
-/// Step 1 of 3: Hospital Info & Contact (Logo, Name, Address, City + Phone, Emergency No.)
-/// Step 2 of 3: OPD Timings, Facilities & Booking Rules
-/// Step 3 of 3: Add Doctor (2 compact parts; existing doctors list lives separately in Dashboard -> Doctors)
+/// Balanced 3-Step Manager Setup Flow with docked bottom navigation bars (zero empty gap, uncongested cards):
+/// Step 1 of 3: Hospital & Contact Info
+/// Step 2 of 3: OPD Hours, Facilities & Booking Rules
+/// Step 3 of 3: Add Doctor (2 compact parts)
 class SetupFlowView extends StatefulWidget {
   const SetupFlowView({super.key});
 
@@ -37,22 +37,22 @@ class _SetupFlowViewState extends State<SetupFlowView> {
   final _cityC = TextEditingController();
   final _phoneC = TextEditingController();
   final _emergencyC = TextEditingController();
-  final _walkinC = TextEditingController(text: '4');
 
   TimeOfDay _opens = const TimeOfDay(hour: 9, minute: 0);
   TimeOfDay _closes = const TimeOfDay(hour: 22, minute: 0);
+  int _walkinTokens = 4;
   int _advanceDays = 3;
   final Set<String> _facilities = {'Emergency', 'Pharmacy', 'Lab'};
   String? _logoBase64;
   String? _logoName;
   Uint8List? _logoBytes;
 
-  static const List<String> _facilityOptions = [
-    'Emergency',
-    'Pharmacy',
-    'Lab',
-    'Parking',
-    'Ambulance',
+  static const List<(String, IconData)> _facilityOptions = [
+    ('Emergency', Icons.emergency_outlined),
+    ('Pharmacy', Icons.local_pharmacy_outlined),
+    ('Lab', Icons.biotech_outlined),
+    ('Parking', Icons.local_parking_outlined),
+    ('Ambulance', Icons.airport_shuttle_outlined),
   ];
 
   @override
@@ -87,7 +87,6 @@ class _SetupFlowViewState extends State<SetupFlowView> {
     _cityC.dispose();
     _phoneC.dispose();
     _emergencyC.dispose();
-    _walkinC.dispose();
     super.dispose();
   }
 
@@ -123,7 +122,7 @@ class _SetupFlowViewState extends State<SetupFlowView> {
   }
 
   Future<void> _saveHospitalAndGoToDoctor() async {
-    _vm.defaultWalkinTokens.value = int.tryParse(_walkinC.text.trim()) ?? 4;
+    _vm.defaultWalkinTokens.value = _walkinTokens;
     _vm.defaultAdvanceBookingDays.value = _advanceDays;
 
     final ok = await _vm.updateHospitalProfile({
@@ -242,43 +241,103 @@ class _SetupFlowViewState extends State<SetupFlowView> {
               ],
             ),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              child: _buildCurrentStep(),
+
+          if (_step == 3)
+            Expanded(
+              child: DoctorEditorContent(
+                vm: _vm,
+                finishButtonLabel: 'Save & Finish Setup',
+                onBackFromStep1: () => setState(() => _step = 2),
+                onSavedAndDone: _finishSetup,
+                onSavedAndAddAnother: () {
+                  Get.snackbar(
+                    'Doctor added',
+                    'Enter details for the next doctor.',
+                    snackPosition: SnackPosition.BOTTOM,
+                    backgroundColor: Colors.green.shade50,
+                    colorText: Colors.green.shade900,
+                  );
+                },
+              ),
+            )
+          else ...[
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+                child: _step == 1
+                    ? _buildStep1HospitalAndContact()
+                    : _buildStep2TimingsAndRules(),
+              ),
             ),
-          ),
+            _buildDockedStepFooter(),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildCurrentStep() {
-    switch (_step) {
-      case 1:
-        return _buildStep1HospitalAndContact();
-      case 2:
-        return _buildStep2TimingsAndRules();
-      default:
-        return DoctorEditorContent(
-          vm: _vm,
-          finishButtonLabel: 'Save & Finish Setup',
-          onBackFromStep1: () => setState(() => _step = 2),
-          onSavedAndDone: _finishSetup,
-          onSavedAndAddAnother: () {
-            Get.snackbar(
-              'Doctor added',
-              'Enter details for the next doctor.',
-              snackPosition: SnackPosition.BOTTOM,
-              backgroundColor: Colors.green.shade50,
-              colorText: Colors.green.shade900,
-            );
-          },
-        );
-    }
+  Widget _buildDockedStepFooter() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: _step == 1
+            ? CustomButton(
+                label: 'Next: OPD Timing & Rules',
+                onPressed: () {
+                  if (_step1Key.currentState!.validate()) {
+                    setState(() => _step = 2);
+                  }
+                },
+                icon: Icons.arrow_forward_rounded,
+              )
+            : Obx(() {
+                final saving = _vm.isPortalLoading.value;
+                return Row(
+                  children: [
+                    SizedBox(
+                      height: 52,
+                      child: OutlinedButton(
+                        onPressed:
+                            saving ? null : () => setState(() => _step = 1),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                        ),
+                        child: const Text('Back'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: CustomButton(
+                        label: 'Next: Add Doctor',
+                        isLoading: saving,
+                        onPressed: _saveHospitalAndGoToDoctor,
+                        icon: Icons.arrow_forward_rounded,
+                      ),
+                    ),
+                  ],
+                );
+              }),
+      ),
+    );
   }
 
-  // ---------------- STEP 1 OF 3: HOSPITAL INFO + CONTACT (2 CARDS) ----------------
+  // ---------------- STEP 1 OF 3: HOSPITAL INFO + CONTACT ----------------
   Widget _buildStep1HospitalAndContact() {
     return Form(
       key: _step1Key,
@@ -286,14 +345,15 @@ class _SetupFlowViewState extends State<SetupFlowView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TurnlyCard(
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 56,
-                      height: 56,
+                      width: 58,
+                      height: 58,
                       decoration: BoxDecoration(
                         color: AppColors.primaryExtraLight,
                         borderRadius: BorderRadius.circular(14),
@@ -313,10 +373,16 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                               ),
                             ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Flexible(
-                      child: OutlinedButton(
+                      child: OutlinedButton.icon(
                         onPressed: _pickLogo,
+                        icon: const Icon(Icons.upload_rounded, size: 18),
+                        label: Text(
+                          _logoName ?? 'Upload logo',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primaryDark,
                           side: const BorderSide(color: AppColors.border),
@@ -324,16 +390,11 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: Text(
-                          _logoName ?? 'Upload logo',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 CustomTextField(
                   controller: _nameC,
                   label: 'Hospital name',
@@ -341,7 +402,7 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 CustomTextField(
                   controller: _addressC,
                   label: 'Address',
@@ -349,7 +410,7 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 CustomTextField(
                   controller: _cityC,
                   label: 'City',
@@ -360,8 +421,9 @@ class _SetupFlowViewState extends State<SetupFlowView> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TurnlyCard(
+            padding: const EdgeInsets.all(18),
             child: Row(
               children: [
                 Expanded(
@@ -374,7 +436,7 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                         (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: CustomTextField(
                     controller: _emergencyC,
@@ -387,40 +449,37 @@ class _SetupFlowViewState extends State<SetupFlowView> {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          CustomButton(
-            label: 'Next: OPD Timing & Rules',
-            onPressed: () {
-              if (_step1Key.currentState!.validate()) {
-                setState(() => _step = 2);
-              }
-            },
-            icon: Icons.arrow_forward_rounded,
-          ),
         ],
       ),
     );
   }
 
-  // ---------------- STEP 2 OF 3: OPD TIMING + FACILITIES + BOOKING RULES (2 CARDS) ----------------
+  // ---------------- STEP 2 OF 3: SPACIOUS OPD TIMING, FACILITIES & BOOKING RULES ----------------
   Widget _buildStep2TimingsAndRules() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Card 1: OPD Timing + Facilities (spacious, uncongested)
         TurnlyCard(
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'OPD TIMING',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                  color: AppColors.textSecondary,
-                ),
+              const Row(
+                children: [
+                  Icon(Icons.schedule_rounded, size: 18, color: AppColors.primary),
+                  SizedBox(width: 8),
+                  Text(
+                    'Daily OPD Hours',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -452,51 +511,69 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               const Text(
-                'FACILITIES',
+                'Hospital Facilities',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                  color: AppColors.textSecondary,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _facilityOptions.map((fac) {
-                  final on = _facilities.contains(fac);
+                spacing: 10,
+                runSpacing: 10,
+                children: _facilityOptions.map((item) {
+                  final name = item.$1;
+                  final icon = item.$2;
+                  final on = _facilities.contains(name);
                   return GestureDetector(
                     onTap: () {
                       setState(() {
                         if (on) {
-                          _facilities.remove(fac);
+                          _facilities.remove(name);
                         } else {
-                          _facilities.add(fac);
+                          _facilities.add(name);
                         }
                       });
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 9,
+                        horizontal: 14,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: on ? AppColors.primary : const Color(0xFFF3F6F9),
-                        borderRadius: BorderRadius.circular(11),
+                        color: on
+                            ? AppColors.primaryExtraLight
+                            : const Color(0xFFF3F6F9),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: on ? AppColors.primary : AppColors.border,
                         ),
                       ),
-                      child: Text(
-                        fac,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: on ? Colors.white : AppColors.textPrimary,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            icon,
+                            size: 16,
+                            color: on
+                                ? AppColors.primaryDark
+                                : AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              color: on
+                                  ? AppColors.primaryDark
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );
@@ -505,66 +582,133 @@ class _SetupFlowViewState extends State<SetupFlowView> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+
+        const SizedBox(height: 16),
+
+        // Card 2: Booking Rules (Visual stepper + spacious advance booking selector)
         TurnlyCard(
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'BOOKING RULES (FOR ALL DOCTORS)',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                  color: AppColors.textSecondary,
-                ),
+              const Row(
+                children: [
+                  Icon(
+                    Icons.rule_folder_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Token Booking Rules',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              CustomTextField(
-                controller: _walkinC,
-                label: 'Walk-in tokens per doctor, per day',
-                hint: '4',
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Walk-in Tokens / Day',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Kept aside per doctor for walk-ins',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F6F9),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _walkinTokens > 0
+                              ? () => setState(() => _walkinTokens -= 1)
+                              : null,
+                          icon: const Icon(Icons.remove_rounded, size: 18),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            '$_walkinTokens',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => setState(() => _walkinTokens += 1),
+                          icon: const Icon(
+                            Icons.add_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 5),
-              const Text(
-                'Kept aside for walk-in patients at hospital',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
+              const Divider(height: 28),
               const Text(
                 'Patients can book ahead',
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
                 children: [1, 2, 3, 7].map((d) {
                   final on = _advanceDays == d;
                   return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(right: d == 7 ? 0 : 6),
+                      padding: EdgeInsets.only(right: d == 7 ? 0 : 8),
                       child: InkWell(
                         onTap: () => setState(() => _advanceDays = d),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
                             color: on
                                 ? AppColors.primary
                                 : const Color(0xFFF3F6F9),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Center(
                             child: Text(
                               d == 1 ? '1 day' : '$d days',
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                                fontSize: 13.5,
                                 color: on ? Colors.white : AppColors.textPrimary,
                               ),
                             ),
@@ -578,38 +722,6 @@ class _SetupFlowViewState extends State<SetupFlowView> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Obx(() {
-          final saving = _vm.isPortalLoading.value;
-          return Row(
-            children: [
-              SizedBox(
-                height: 52,
-                child: OutlinedButton(
-                  onPressed: saving ? null : () => setState(() => _step = 1),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                  ),
-                  child: const Text('Back'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: CustomButton(
-                  label: 'Next: Add Doctor',
-                  isLoading: saving,
-                  onPressed: _saveHospitalAndGoToDoctor,
-                  icon: Icons.arrow_forward_rounded,
-                ),
-              ),
-            ],
-          );
-        }),
       ],
     );
   }
@@ -630,32 +742,41 @@ class _TimePill extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
           color: const Color(0xFFF3F6F9),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFE7EDF3)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AppColors.textSecondary,
-              ),
+            const Icon(
+              Icons.access_time_rounded,
+              size: 18,
+              color: AppColors.primary,
             ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
