@@ -5,9 +5,13 @@ class HospitalModel {
   final String city;
   final String address;
   final String phone;
+  final String emergencyPhone;
   final String email;
   final String opdTimings;
   final String logoUrl;
+  final String description;
+  final List<String> facilities;
+  final bool setupCompleted;
   final String status;
   final String managerId;
   final String managerName;
@@ -30,9 +34,13 @@ class HospitalModel {
     required this.city,
     required this.address,
     required this.phone,
+    this.emergencyPhone = '',
     this.email = '',
     required this.opdTimings,
     this.logoUrl = '',
+    this.description = '',
+    this.facilities = const [],
+    this.setupCompleted = false,
     required this.status,
     required this.managerId,
     this.managerName = '',
@@ -50,6 +58,11 @@ class HospitalModel {
   });
 
   factory HospitalModel.fromMap(Map<String, dynamic> map) {
+    final rawFacilities = map['facilities'];
+    final parsedFacilities = rawFacilities is List
+        ? rawFacilities.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+
     return HospitalModel(
       hospitalId: (map['hospitalId'] ?? map['id'] ?? '').toString(),
       name: (map['name'] ?? '').toString(),
@@ -57,9 +70,13 @@ class HospitalModel {
       city: (map['city'] ?? '').toString(),
       address: (map['address'] ?? '').toString(),
       phone: (map['phone'] ?? '').toString(),
+      emergencyPhone: (map['emergencyPhone'] ?? map['emergency_phone'] ?? '').toString(),
       email: (map['email'] ?? '').toString(),
       opdTimings: (map['opdTimings'] ?? map['opd_timings'] ?? '').toString(),
       logoUrl: (map['logoUrl'] ?? map['logo_url'] ?? '').toString(),
+      description: (map['description'] ?? '').toString(),
+      facilities: parsedFacilities,
+      setupCompleted: map['setup_completed'] == true || map['setupCompleted'] == true,
       status: (map['status'] ?? 'pending').toString(),
       managerId: (map['managerId'] ?? map['manager_id'] ?? '').toString(),
       managerName: (map['managerName'] ?? map['manager_name'] ?? '').toString(),
@@ -85,9 +102,13 @@ class HospitalModel {
       'city': city,
       'address': address,
       'phone': phone,
+      'emergency_phone': emergencyPhone,
       'email': email,
       'opd_timings': opdTimings,
       'logo_url': logoUrl,
+      'description': description,
+      'facilities': facilities,
+      'setup_completed': setupCompleted,
       'status': status,
       'manager_id': managerId,
       'manager_name': managerName,
