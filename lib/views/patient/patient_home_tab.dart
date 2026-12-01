@@ -5,12 +5,19 @@ import 'package:get/get.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../utils/token_display.dart';
-import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/patient_viewmodel.dart';
 import '../../widgets/mobile_ui.dart';
+import 'filtered_hospitals_view.dart';
 import 'hospital_detail_view.dart';
 import 'my_token_view.dart';
+import 'widgets/select_city_sheet.dart';
 
+/// Screen 1 from Patient Mockup:
+/// - "Your city" + [Change] -> opens SelectCitySheet (Screen 2)
+/// - Search doctor, hospital or department
+/// - Active token live card
+/// - 3x3 "Choose a department" grid + "Browse hospitals in [City]" -> opens FilteredHospitalsView (Screen 3)
+/// - Live filtered Verified Hospitals list below when searching
 class PatientHomeTab extends StatefulWidget {
   const PatientHomeTab({super.key});
 
@@ -19,10 +26,32 @@ class PatientHomeTab extends StatefulWidget {
 }
 
 class _PatientHomeTabState extends State<PatientHomeTab> {
-  final PatientViewModel _patientVm = Get.put(PatientViewModel());
-  final AuthViewModel _authVm = Get.find<AuthViewModel>();
+  final PatientViewModel _patientVm = Get.isRegistered<PatientViewModel>()
+      ? Get.find<PatientViewModel>()
+      : Get.put(PatientViewModel());
   final TextEditingController _searchController = TextEditingController();
   Timer? _pollTimer;
+
+  static const List<(String, String, IconData)> _quickDepartments = [
+    ('Cardiology', 'Cardiology', Icons.favorite_outline_rounded),
+    ('Eye', 'Ophthalmology', Icons.visibility_outlined),
+    ('ENT', 'ENT', Icons.hearing_rounded),
+    ('Pediatrics', 'Pediatrics', Icons.child_care_rounded),
+    ('Dental', 'Dental', Icons.mood_rounded),
+    ('Gynecology', 'Gynecology', Icons.pregnant_woman_rounded),
+    ('Skin', 'Dermatology', Icons.face_retouching_natural_rounded),
+    ('Orthopedics', 'Orthopedics', Icons.accessibility_new_rounded),
+    ('More', '', Icons.grid_view_rounded),
+  ];
+
+  static const List<(String, IconData)> _moreDepartments = [
+    ('General Medicine', Icons.medical_services_outlined),
+    ('Neurology', Icons.psychology_outlined),
+    ('Gastroenterology', Icons.medical_information_outlined),
+    ('Urology', Icons.water_drop_outlined),
+    ('Psychiatry', Icons.self_improvement_rounded),
+    ('Radiology', Icons.document_scanner_outlined),
+  ];
 
   @override
   void initState() {
@@ -40,80 +69,79 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
     super.dispose();
   }
 
-  String _greetingText() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+  Future<void> _openCitySelector() async {
+    final chosen = await SelectCitySheet.show(context, _patientVm);
+    if (chosen != null && mounted) {
+      _searchController.clear();
+      _patientVm.currentSearchQuery.value = '';
+      await _patientVm.setCityFilter(chosen);
+      setState(() {});
+    }
   }
 
-  void _showCityFilterSheet() {
-    Get.bottomSheet(
-      Container(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Obx(() {
-          final cities = _patientVm.availableCities;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(10),
+  void _openFilteredHospitals({String department = ''}) {
+    Get.to(
+      () => FilteredHospitalsView(
+        initialCity: _patientVm.selectedCity.value,
+        initialDepartment: department,
+      ),
+    );
+  }
+
+  Future<void> _showMoreDepartmentsSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'All Departments',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: _moreDepartments.map((d) {
+                return ActionChip(
+                  avatar: Icon(d.$2, size: 17, color: AppColors.primary),
+                  label: Text(
+                    d.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Filter by City',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 10,
-                children: cities.map((city) {
-                  final selected = _patientVm.selectedCity.value == city;
-                  return ChoiceChip(
-                    label: Text(city),
-                    selected: selected,
-                    showCheckmark: false,
-                    selectedColor: AppColors.primary,
-                    backgroundColor: AppColors.background,
-                    labelStyle: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : AppColors.textPrimary,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(
-                        color: selected ? AppColors.primary : AppColors.border,
-                      ),
-                    ),
-                    onSelected: (_) {
-                      _searchController.clear();
-                      _patientVm.setCityFilter(city);
-                      setState(() {});
-                      Get.back();
-                    },
-                  );
-                }).toList(),
-              ),
-            ],
-          );
-        }),
+                  backgroundColor: AppColors.primaryExtraLight,
+                  side: BorderSide.none,
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openFilteredHospitals(department: d.$1);
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -134,44 +162,59 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
             SliverToBoxAdapter(
               child: TurnlyHeroHeader(
                 bottomRadius: 28,
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
                         Expanded(
-                          child: Obx(() {
-                            final userName =
-                                _authVm.currentUser.value?['name']?.toString() ??
-                                    'Patient';
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${_greetingText()}, $userName',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your city',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Find your hospital',
-                                  style: TextStyle(
-                                    fontSize: 23,
+                              ),
+                              const SizedBox(height: 2),
+                              Obx(() {
+                                final city = _patientVm.selectedCity.value;
+                                return Text(
+                                  city == 'All' ? 'All Cities' : city,
+                                  style: const TextStyle(
+                                    fontSize: 22,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
                                     letterSpacing: -0.3,
                                   ),
-                                ),
-                              ],
-                            );
-                          }),
+                                );
+                              }),
+                            ],
+                          ),
                         ),
+                        TextButton(
+                          onPressed: _openCitySelector,
+                          style: TextButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.primaryDark,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          child: const Text(
+                            'Change',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Material(
                           color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
@@ -179,8 +222,8 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                             borderRadius: BorderRadius.circular(14),
                             onTap: () => Get.toNamed(AppRoutes.alerts),
                             child: const SizedBox(
-                              width: 44,
-                              height: 44,
+                              width: 42,
+                              height: 42,
                               child: Icon(
                                 Icons.notifications_none_rounded,
                                 size: 22,
@@ -191,266 +234,246 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: AppColors.cardShadow,
-                            ),
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                _patientVm.search(value);
-                                setState(() {});
-                              },
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              decoration: InputDecoration(
-                                hintText:
-                                    'Search hospital, city, department, or doctor...',
-                                hintStyle: const TextStyle(
-                                  color: AppColors.textHint,
-                                  fontSize: 13.5,
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  size: 20,
-                                  color: AppColors.primary,
-                                ),
-                                suffixIcon: _searchController.text.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(
-                                          Icons.close_rounded,
-                                          size: 18,
-                                          color: AppColors.textHint,
-                                        ),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          _patientVm.search('');
-                                          setState(() {});
-                                        },
-                                      )
-                                    : null,
-                                border: InputBorder.none,
-                                contentPadding:
-                                    const EdgeInsets.symmetric(vertical: 15),
-                              ),
-                            ),
-                          ),
+                    const SizedBox(height: 16),
+                    Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: AppColors.cardShadow,
+                      ),
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (value) {
+                          _patientVm.search(value);
+                          setState(() {});
+                        },
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w500,
                         ),
-                        const SizedBox(width: 10),
-                        Material(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: _showCityFilterSheet,
-                            child: const SizedBox(
-                              width: 50,
-                              height: 50,
-                              child: Icon(
-                                Icons.tune_rounded,
-                                size: 22,
-                                color: Colors.white,
-                              ),
-                            ),
+                        decoration: InputDecoration(
+                          hintText: 'Search doctor, hospital or department',
+                          hintStyle: const TextStyle(
+                            color: AppColors.textHint,
+                            fontSize: 13.5,
                           ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: AppColors.textHint,
+                                  ),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _patientVm.search('');
+                                    setState(() {});
+                                  },
+                                )
+                              : null,
+                          border: InputBorder.none,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 15),
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  // Active Token Live Boarding-Pass Card
+                  // Next Token Live Banner
                   Obx(() {
                     final token = _patientVm.activeToken.value;
                     if (token == null) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 18),
-                      child: _buildActiveTokenCard(token),
+                      child: _buildActiveTokenBanner(token),
                     );
                   }),
 
-                  // Quick Mobile Shortcuts Row
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _quickActionPill(
-                          icon: Icons.people_alt_outlined,
-                          label: 'Family',
-                          color: AppColors.skyBlue,
-                          bg: AppColors.skyBlueBg,
-                          onTap: () => Get.toNamed(AppRoutes.familyMembers),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _quickActionPill(
-                          icon: Icons.confirmation_number_outlined,
-                          label: 'My Tokens',
-                          color: AppColors.primary,
-                          bg: AppColors.primaryExtraLight,
-                          onTap: () => Get.toNamed(AppRoutes.myTokens),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _quickActionPill(
-                          icon: Icons.auto_awesome_outlined,
-                          label: 'OPD Guide',
-                          color: AppColors.indigo,
-                          bg: AppColors.indigoBg,
-                          onTap: () => Get.toNamed(AppRoutes.aiGuide),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // City Filter Chips
-                  Obx(() => SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: _patientVm.availableCities.map((city) {
-                            final isSelected =
-                                _patientVm.selectedCity.value == city;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: GestureDetector(
-                                onTap: () {
-                                  _searchController.clear();
-                                  _patientVm.setCityFilter(city);
-                                  setState(() {});
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 9),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppColors.primary
-                                        : AppColors.surface,
-                                    borderRadius: BorderRadius.circular(22),
-                                    boxShadow: isSelected
-                                        ? AppColors.primaryShadow
-                                        : AppColors.softShadow,
-                                  ),
-                                  child: Text(
-                                    city,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      )),
-                  const SizedBox(height: 22),
-
-                  // Approved Hospitals Header
+                  // Choose a department header + See all
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Verified Hospitals',
+                        'Choose a department',
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w800,
                           color: AppColors.textPrimary,
-                          letterSpacing: -0.2,
                         ),
                       ),
                       TextButton(
-                        onPressed: () => _patientVm.refreshCatalog(),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          foregroundColor: AppColors.primary,
-                        ),
+                        onPressed: _showMoreDepartmentsSheet,
                         child: const Text(
-                          'Refresh',
-                          style: TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w700),
+                          'See all',
+                          style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
 
-                  // Approved Hospitals List
-                  Obx(() {
-                    if (_patientVm.isLoading.value) {
-                      return const TurnlyShimmerList(
-                          itemCount: 4, itemHeight: 108);
-                    }
-
-                    if (_patientVm.hospitals.isEmpty) {
-                      final query = _patientVm.currentSearchQuery.value.trim();
-                      final emptyMsg = query.isNotEmpty
-                          ? 'No verified hospitals found matching "$query"'
-                          : 'No verified hospitals available in ${_patientVm.selectedCity.value}';
-
+                  // Clean 3x3 Department Grid
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.25,
+                    ),
+                    itemCount: _quickDepartments.length,
+                    itemBuilder: (_, idx) {
+                      final item = _quickDepartments[idx];
                       return TurnlyCard(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 32),
+                        padding: const EdgeInsets.all(10),
+                        radius: 16,
+                        onTap: item.$2.isEmpty
+                            ? _showMoreDepartmentsSheet
+                            : () =>
+                                _openFilteredHospitals(department: item.$2),
                         child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 56,
-                              height: 56,
-                              decoration: const BoxDecoration(
-                                color: AppColors.primaryExtraLight,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.local_hospital_outlined,
-                                size: 28,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
+                            Icon(item.$3, color: AppColors.primary, size: 22),
+                            const SizedBox(height: 6),
                             Text(
-                              emptyMsg,
+                              item.$1,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Browse hospitals in [City] outline button
+                  Obx(() {
+                    final city = _patientVm.selectedCity.value;
+                    final label = city == 'All'
+                        ? 'Browse all approved hospitals'
+                        : 'Browse hospitals in $city';
+                    return SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: () => _openFilteredHospitals(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryDark,
+                          backgroundColor: AppColors.surface,
+                          side: const BorderSide(color: AppColors.primary),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+
+                  const SizedBox(height: 22),
+
+                  // Live Verified Hospitals in selected city / search
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Obx(() {
+                        final city = _patientVm.selectedCity.value;
+                        final heading = _searchController.text.trim().isNotEmpty
+                            ? 'Search Results'
+                            : (city == 'All'
+                                ? 'Verified Hospitals'
+                                : 'Hospitals in $city');
+                        return Text(
+                          heading,
+                          style: const TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        );
+                      }),
+                      TextButton(
+                        onPressed: () => _patientVm.refreshCatalog(),
+                        child: const Text(
+                          'Refresh',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  Obx(() {
+                    if (_patientVm.isLoading.value &&
+                        _patientVm.hospitals.isEmpty) {
+                      return const TurnlyShimmerList(
+                        itemCount: 3,
+                        itemHeight: 110,
+                      );
+                    }
+                    final list = _patientVm.hospitals;
+                    if (list.isEmpty) {
+                      return const TurnlyCard(
+                        padding: EdgeInsets.all(22),
+                        child: Column(
+                          children: [
+                            Text(
+                              'No hospitals match your filter.',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              'Try switching city or clearing the search box.',
+                              style: TextStyle(
+                                fontSize: 12.5,
                                 color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
                         ),
                       );
                     }
-
                     return ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       padding: EdgeInsets.zero,
-                      itemCount: _patientVm.hospitals.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        final hospital = _patientVm.hospitals[index];
-                        return _buildHospitalCard(hospital);
-                      },
+                      itemCount: list.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (_, idx) => _buildHospitalCard(list[idx]),
                     );
                   }),
                 ]),
@@ -462,151 +485,41 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
     );
   }
 
-  Widget _quickActionPill({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required Color bg,
-    required VoidCallback onTap,
-  }) {
-    return TurnlyCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      radius: 16,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveTokenCard(Map<String, dynamic> token) {
+  Widget _buildActiveTokenBanner(Map<String, dynamic> token) {
     final info = TokenInfo(token);
-    final isServing = info.phase == TokenPhase.serving;
-    final tokenNumber = info.number;
-    final doctorName = info.doctor;
-    final room = token['room']?.toString() ?? '';
-    final aheadCount = info.ahead ?? 0;
-    final waitMin = info.waitMinutes ?? 15;
+    final hospName = (token['hospital_name'] ?? 'Hospital').toString();
+    final nowServing = token['now_serving'];
+    final ahead = info.ahead;
 
     return GestureDetector(
       onTap: () => Get.to(() => MyTokenView(token: token)),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+      child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: isServing
+          gradient: info.phase == TokenPhase.serving
               ? AppColors.servingGradient
               : AppColors.heroGradient,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: (isServing ? AppColors.success : AppColors.primary)
-                  .withValues(alpha: 0.28),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: AppColors.primaryShadow,
         ),
         child: Row(
           children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'TOKEN',
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.85),
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  Text(
-                    '#$tokenNumber',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isServing
-                              ? Icons.record_voice_over_rounded
-                              : Icons.schedule_rounded,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          isServing ? 'NOW SERVING · YOUR TURN' : 'LIVE QUEUE',
-                          style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Your next token',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 3),
                   Text(
-                    doctorName.startsWith('Dr.')
-                        ? doctorName
-                        : 'Dr. $doctorName',
+                    'Token #${info.number} at $hospName',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -615,35 +528,28 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                       color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
-                    isServing
-                        ? (room.isNotEmpty
-                            ? 'Proceed to Room $room now'
-                            : 'Proceed to doctor room now')
-                        : '$aheadCount ahead · ~$waitMin min wait',
+                    [
+                      'Dr. ${info.doctor}',
+                      if (nowServing != null) 'Now serving: #$nowServing' else if (ahead != null) '$ahead ahead',
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: Colors.white.withValues(alpha: 0.9),
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.arrow_forward_rounded,
-                color: isServing ? AppColors.successDark : AppColors.primaryDark,
-                size: 18,
-              ),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: Colors.white,
+              size: 16,
             ),
           ],
         ),
@@ -652,176 +558,91 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
   }
 
   Widget _buildHospitalCard(Map<String, dynamic> hospital) {
-    final name = hospital['name'] ?? 'Hospital';
-    final city = hospital['city'] ?? '';
-    final address = hospital['address'] ?? city;
-    final timings = (hospital['opd_timings'] ?? '').toString().isNotEmpty
-        ? hospital['opd_timings'].toString()
-        : 'OPD 9AM-8PM';
-    final facilityType =
-        (hospital['hospital_type'] ?? hospital['type'] ?? 'Hospital')
-            .toString();
+    final name = (hospital['name'] ?? 'Hospital').toString();
+    final city = (hospital['city'] ?? '').toString();
+    final address = (hospital['address'] ?? city).toString();
     final doctorsCount = int.tryParse(
           (hospital['doctor_count'] ?? hospital['doctors_count'] ?? 0)
               .toString(),
         ) ??
         0;
+    final minFee = int.tryParse((hospital['min_fee'] ?? 0).toString()) ?? 0;
     final bookingEnabled = hospital['booking_enabled'] != false;
-    final rawDepts = hospital['department_names'];
-    final deptNames = rawDepts is List
-        ? rawDepts.map((e) => e.toString()).where((e) => e.isNotEmpty).take(3).toList()
-        : <String>[];
     final hospitalId = int.tryParse(hospital['id']?.toString() ?? '0') ?? 0;
-
-    final words = name.trim().split(RegExp(r'\s+'));
-    final initials = words.length >= 2
-        ? '${words[0][0]}${words[1][0]}'.toUpperCase()
-        : name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
 
     return TurnlyCard(
       onTap: () {
-        Get.to(() => HospitalDetailView(
-              hospitalId: hospitalId,
-              hospitalName: name,
-            ));
+        Get.to(
+          () => HospitalDetailView(
+            hospitalId: hospitalId,
+            hospitalName: name,
+          ),
+        );
       },
       padding: const EdgeInsets.all(16),
-      radius: 20,
-      child: Row(
+      radius: 18,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFE6F7F5), Color(0xFFCCF0EC)],
-              ),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Center(
-              child: Text(
-                initials,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryDark,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              TurnlyStatusPill(
+                label: bookingEnabled ? 'Open today' : 'Paused',
+                bg: bookingEnabled
+                    ? const Color(0xFFE7F7F0)
+                    : Colors.amber.shade50,
+                textColor: bookingEnabled
+                    ? const Color(0xFF0E7A55)
+                    : Colors.amber.shade900,
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            [address, city].where((s) => s.isNotEmpty).join(', '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          letterSpacing: -0.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.verified_rounded,
-                      size: 16,
-                      color: AppColors.primary,
-                    ),
-                  ],
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    '$doctorsCount doctor${doctorsCount == 1 ? '' : 's'}',
+                    if (minFee > 0) 'Fee from Rs. $minFee',
+                  ].join(' · '),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined,
-                        size: 13.5, color: AppColors.textSecondary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        '$address${city.isNotEmpty ? ', $city' : ''}',
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _miniTag(facilityType, AppColors.successBg,
-                        AppColors.successDark),
-                    _miniTag(timings, AppColors.skyBlueBg, AppColors.skyBlue),
-                    if (doctorsCount > 0)
-                      _miniTag(
-                        '$doctorsCount Doctor${doctorsCount == 1 ? '' : 's'}',
-                        AppColors.indigoBg,
-                        AppColors.indigo,
-                      ),
-                    if (!bookingEnabled)
-                      _miniTag(
-                        'Bookings Paused',
-                        Colors.amber.shade50,
-                        Colors.amber.shade900,
-                      ),
-                    ...deptNames.map(
-                      (d) => _miniTag(
-                        d,
-                        AppColors.primaryExtraLight,
-                        AppColors.primaryDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            margin: const EdgeInsets.only(top: 12),
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.primaryDark,
-              size: 20,
-            ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.primary,
+              ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _miniTag(String text, Color bg, Color fg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: fg,
-        ),
       ),
     );
   }

@@ -325,14 +325,24 @@ class ApiService {
   }
 
   // --- Patient browsing (public approved hospitals) ---
-  static Future<Map<String, dynamic>> getHospitals({String? search, String? city, int page = 1}) async {
+  static Future<Map<String, dynamic>> getHospitals({
+    String? search,
+    String? city,
+    String? department,
+    int page = 1,
+  }) async {
     final uri = Uri.parse(ApiEndpoints.hospitalsUrl).replace(queryParameters: {
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+      if (department != null && department.trim().isNotEmpty)
+        'department': department.trim(),
       'page': '$page',
     });
     return _decode(await http.get(uri));
   }
+
+  static Future<Map<String, dynamic>> getCities() async =>
+      _decode(await http.get(Uri.parse(ApiEndpoints.citiesUrl)));
 
   static Future<Map<String, dynamic>> getHospitalDetail(int hospitalId) async =>
       _decode(await http.get(Uri.parse(ApiEndpoints.hospitalDetail(hospitalId))));
@@ -357,6 +367,7 @@ class ApiService {
     String? patientName,
     int? patientAge,
     String? patientPhone,
+    String? patientGender,
     String? priorityCategory,
     String? notes,
   }) async {
@@ -372,6 +383,8 @@ class ApiService {
         if (patientAge != null && patientAge > 0) 'patient_age': patientAge,
         if (patientPhone != null && patientPhone.trim().isNotEmpty)
           'patient_phone': patientPhone.trim(),
+        if (patientGender != null && patientGender.trim().isNotEmpty)
+          'patient_gender': patientGender.trim(),
         if (priorityCategory != null && priorityCategory.isNotEmpty)
           'priority_category': priorityCategory,
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),

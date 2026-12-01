@@ -13,7 +13,9 @@ class PatientViewModel extends GetxController {
 
   final hospitals = <Map<String, dynamic>>[].obs;
   final availableCities = <String>['All'].obs;
+  final cityHospitalCounts = <Map<String, dynamic>>[].obs;
   final selectedCity = 'All'.obs;
+  final selectedDepartmentFilter = ''.obs;
   final currentSearchQuery = ''.obs;
   final currentHospital = Rxn<Map<String, dynamic>>();
   final departments = <Map<String, dynamic>>[].obs;
@@ -89,6 +91,30 @@ class PatientViewModel extends GetxController {
   /// while a search or city filter is active.
   Future<void> _loadCityCatalog() async {
     try {
+      final response = await ApiService.getCities();
+      if (response['success'] == true) {
+        final counts = _mapList(response['city_counts']);
+        if (counts.isNotEmpty) {
+          cityHospitalCounts.assignAll(counts);
+          final cities = counts
+              .map((c) => (c['city'] ?? '').toString().trim())
+              .where((c) => c.isNotEmpty)
+              .toList();
+          availableCities.assignAll(['All', ...cities]);
+        } else if (response['cities'] is List) {
+          final cities = (response['cities'] as List)
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+          availableCities.assignAll(['All', ...cities]);
+        }
+        if (!availableCities.contains(selectedCity.value)) {
+          selectedCity.value = 'All';
+        }
+        return;
+      }
+    } catch (_) {}
+    try {
       final response = await ApiService.getHospitals();
       if (response['success'] != true) return;
       final list = _mapList(response['hospitals'] ?? response['data']);
@@ -105,7 +131,11 @@ class PatientViewModel extends GetxController {
     }
   }
 
-  Future<void> fetchHospitals({String? search, String? city}) async {
+  Future<void> fetchHospitals({
+    String? search,
+    String? city,
+    String? department,
+  }) async {
     final gen = ++_hospitalsGen;
     isLoadingHospitals.value = true;
     errorMessage.value = '';
@@ -113,6 +143,10 @@ class PatientViewModel extends GetxController {
       final response = await ApiService.getHospitals(
         search: search ?? (currentSearchQuery.value.isEmpty ? null : currentSearchQuery.value),
         city: city ?? (selectedCity.value == 'All' ? null : selectedCity.value),
+        department: department ??
+            (selectedDepartmentFilter.value.isEmpty
+                ? null
+                : selectedDepartmentFilter.value),
       );
       if (gen != _hospitalsGen) return; // a newer request superseded this one
       if (response['success'] == true) {
