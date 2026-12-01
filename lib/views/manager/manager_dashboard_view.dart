@@ -153,8 +153,8 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
           slivers: [
             SliverToBoxAdapter(
               child: TurnlyHeroHeader(
-                bottomRadius: 28,
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                bottomRadius: 30,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
                 child: Row(
                   children: [
                     Container(

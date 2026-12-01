@@ -260,8 +260,8 @@ class _LeaveHolidaysViewState extends State<LeaveHolidaysView> {
     final content = Column(
       children: [
         TurnlyHeroHeader(
-          bottomRadius: 24,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          bottomRadius: 28,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
           child: Row(
             children: [
               if (!widget.embedded) ...[
