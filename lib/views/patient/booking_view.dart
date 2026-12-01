@@ -47,7 +47,69 @@ class _BookingViewState extends State<BookingView> {
         0;
 
     _selectedDate = DateTime.now();
+    for (var i = 0; i <= _advanceDays; i++) {
+      final candidate = DateTime.now().add(Duration(days: i));
+      if (_isDateBookable(candidate)) {
+        _selectedDate = candidate;
+        break;
+      }
+    }
     _patientVm.fetchFamilyMembers();
+  }
+
+  int get _advanceDays {
+    final v = int.tryParse((_doctor['advance_booking_days'] ?? 7).toString());
+    return (v != null && v > 0) ? v : 7;
+  }
+
+  Set<String> get _blockedDates {
+    final blocked = <String>{};
+    final docLeaves = _doctor['leave_dates'];
+    if (docLeaves is List) {
+      for (final d in docLeaves) {
+        final s = d.toString().trim();
+        if (s.length >= 10) blocked.add(s.substring(0, 10));
+      }
+    }
+    final hospHolidays = _hospital['holidays'] ?? _patientVm.hospitalHolidays;
+    if (hospHolidays is List) {
+      for (final d in hospHolidays) {
+        final s = d.toString().trim();
+        if (s.length >= 10) blocked.add(s.substring(0, 10));
+      }
+    }
+    return blocked;
+  }
+
+  Set<String> get _workingWeekdays {
+    const dayMap = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    final out = <String>{};
+    final raw = _doctor['schedule_days'];
+    if (raw is List) {
+      for (final d in raw) {
+        final low = d.toString().trim().toLowerCase();
+        for (final key in dayMap) {
+          if (low.startsWith(key)) out.add(key);
+        }
+      }
+    }
+    return out;
+  }
+
+  bool _isDateBookable(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(d.year, d.month, d.day);
+    if (target.isBefore(today)) return false;
+    if (target.isAfter(today.add(Duration(days: _advanceDays)))) return false;
+    final iso = DateFormat('yyyy-MM-dd').format(target);
+    if (_blockedDates.contains(iso)) return false;
+    final workDays = _workingWeekdays;
+    if (workDays.isNotEmpty) {
+      const names = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      if (!workDays.contains(names[target.weekday - 1])) return false;
+    }
+    return true;
   }
 
   Future<void> _confirmBooking() async {
@@ -133,13 +195,27 @@ class _BookingViewState extends State<BookingView> {
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final firstDate = DateTime(now.year, now.month, now.day);
-    final lastDate = firstDate.add(const Duration(days: 30));
+    final lastDate = firstDate.add(Duration(days: _advanceDays));
+    var initial = _selectedDate.isBefore(firstDate) ||
+            _selectedDate.isAfter(lastDate)
+        ? firstDate
+        : _selectedDate;
+    if (!_isDateBookable(initial)) {
+      for (var i = 0; i <= _advanceDays; i++) {
+        final c = firstDate.add(Duration(days: i));
+        if (_isDateBookable(c)) {
+          initial = c;
+          break;
+        }
+      }
+    }
 
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate.isBefore(firstDate) ? firstDate : _selectedDate,
+      initialDate: initial,
       firstDate: firstDate,
       lastDate: lastDate,
+      selectableDayPredicate: _isDateBookable,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -183,9 +259,19 @@ class _BookingViewState extends State<BookingView> {
     final spec = _doctor['specialization'] ?? 'Specialist';
     final hospName = _hospital['name'] ?? 'Hospital';
     final hours = _doctor['availability_hours'] ?? 'OPD Hours';
+    final fee = int.tryParse((_doctor['fee'] ?? 0).toString()) ?? 0;
+    final paymentMode =
+        (_hospital['token_settings']?['payment_mode'] ??
+                _hospital['payment_mode'] ??
+                'pay_at_hospital')
+            .toString();
+    final paymentLabel =
+        paymentMode == 'online' ? 'Online Payment' : 'Pay at Hospital';
     final myName = _authVm.currentUser.value?['name'] ?? 'Patient';
     final now = DateTime.now();
     final tomorrow = now.add(const Duration(days: 1));
+    final todayOk = _isDateBookable(now);
+    final tomorrowOk = _isDateBookable(tomorrow);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -274,11 +360,24 @@ class _BookingViewState extends State<BookingView> {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              TurnlyStatusPill(
-                                label: hours,
-                                bg: AppColors.skyBlueBg,
-                                textColor: AppColors.skyBlue,
-                                icon: Icons.access_time_rounded,
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  TurnlyStatusPill(
+                                    label: hours,
+                                    bg: AppColors.skyBlueBg,
+                                    textColor: AppColors.skyBlue,
+                                    icon: Icons.access_time_rounded,
+                                  ),
+                                  if (fee > 0)
+                                    TurnlyStatusPill(
+                                      label: 'Rs. $fee · $paymentLabel',
+                                      bg: AppColors.primaryExtraLight,
+                                      textColor: AppColors.primaryDark,
+                                      icon: Icons.payments_outlined,
+                                    ),
+                                ],
                               ),
                             ],
                           ),
@@ -304,18 +403,22 @@ class _BookingViewState extends State<BookingView> {
                       Expanded(
                         child: _quickDateChip(
                           label: 'Today',
-                          sub: DateFormat('d MMM').format(now),
+                          sub: todayOk ? DateFormat('d MMM').format(now) : 'Unavailable',
                           selected: _isSameDay(_selectedDate, now),
-                          onTap: () => setState(() => _selectedDate = now),
+                          onTap: todayOk
+                              ? () => setState(() => _selectedDate = now)
+                              : () => Get.snackbar('Unavailable', 'Doctor is not available today.'),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: _quickDateChip(
                           label: 'Tomorrow',
-                          sub: DateFormat('d MMM').format(tomorrow),
+                          sub: tomorrowOk ? DateFormat('d MMM').format(tomorrow) : 'Unavailable',
                           selected: _isSameDay(_selectedDate, tomorrow),
-                          onTap: () => setState(() => _selectedDate = tomorrow),
+                          onTap: tomorrowOk
+                              ? () => setState(() => _selectedDate = tomorrow)
+                              : () => Get.snackbar('Unavailable', 'Doctor is not available tomorrow.'),
                         ),
                       ),
                       const SizedBox(width: 10),

@@ -142,10 +142,24 @@ class PatientViewModel extends GetxController {
     }
   }
 
+  bool get isHospitalBookingEnabled {
+    final hosp = currentHospital.value;
+    if (hosp == null) return true;
+    final ts = hosp['token_settings'];
+    if (ts is Map && ts['booking_enabled'] == false) return false;
+    return hosp['booking_enabled'] != false;
+  }
+
+  List<String> get hospitalHolidays {
+    final raw = currentHospital.value?['holidays'];
+    if (raw is List) {
+      return raw.map((e) => e.toString().substring(0, e.toString().length >= 10 ? 10 : e.toString().length)).toList();
+    }
+    return const [];
+  }
+
   Future<void> search(String query) async {
     currentSearchQuery.value = query.trim();
-    // Searching looks across every city, so the city chip goes back to "All".
-    if (currentSearchQuery.value.isNotEmpty) selectedCity.value = 'All';
     await fetchHospitals(
       search: currentSearchQuery.value,
       city: selectedCity.value == 'All' ? null : selectedCity.value,
@@ -202,9 +216,8 @@ class PatientViewModel extends GetxController {
       doctors.assignAll(_mapList(
         doctorResponse['doctors'] ?? doctorResponse['data'],
       ));
-      selectedDepartmentId.value =
-          departments.isEmpty ? null : _asInt(departments.first['id'] ?? departments.first['department_id']);
-      selectedDoctor.value = _firstAvailableDoctor(selectedDepartmentId.value);
+      selectedDepartmentId.value = null;
+      selectedDoctor.value = _firstAvailableDoctor(null);
     } catch (e) {
       if (gen == _detailsGen) {
         errorMessage.value = e.toString().replaceFirst('Exception: ', '');

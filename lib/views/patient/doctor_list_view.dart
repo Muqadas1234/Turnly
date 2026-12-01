@@ -18,6 +18,14 @@ class _DoctorListViewState extends State<DoctorListView> {
   late final PatientViewModel vm;
   late final int hospitalId;
   late final Map<String, dynamic> hospital;
+  final TextEditingController _searchC = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchC.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -107,9 +115,59 @@ class _DoctorListViewState extends State<DoctorListView> {
                         onRetry: () => vm.fetchHospitalDetails(hospitalId),
                       );
                     }
+                    final displayedDoctors = vm.filteredDoctors.where((doc) {
+                      if (_query.isEmpty) return true;
+                      final n = (doc['name'] ?? '').toString().toLowerCase();
+                      final dep = (doc['department_name'] ?? '').toString().toLowerCase();
+                      final sp = (doc['specialization'] ?? '').toString().toLowerCase();
+                      return n.contains(_query) || dep.contains(_query) || sp.contains(_query);
+                    }).toList();
+
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                          child: TextField(
+                            controller: _searchC,
+                            onChanged: (v) =>
+                                setState(() => _query = v.trim().toLowerCase()),
+                            decoration: InputDecoration(
+                              hintText: 'Search doctor, specialty, or department...',
+                              hintStyle: const TextStyle(
+                                color: AppColors.textHint,
+                                fontSize: 13.5,
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                color: AppColors.primary,
+                              ),
+                              suffixIcon: _query.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.close_rounded, size: 18),
+                                      onPressed: () {
+                                        _searchC.clear();
+                                        setState(() => _query = '');
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: AppColors.surface,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                    color: AppColors.subtleBorder),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                    color: AppColors.primary, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
                         if (vm.departments.isNotEmpty)
                           SizedBox(
                             height: 62,
@@ -147,7 +205,7 @@ class _DoctorListViewState extends State<DoctorListView> {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
                           child: Text(
-                            '${vm.filteredDoctors.length} doctors available',
+                            '${displayedDoctors.length} doctor${displayedDoctors.length == 1 ? '' : 's'} available',
                             style: const TextStyle(
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w700,
@@ -156,18 +214,24 @@ class _DoctorListViewState extends State<DoctorListView> {
                           ),
                         ),
                         Expanded(
-                          child: vm.filteredDoctors.isEmpty
+                          child: displayedDoctors.isEmpty
                               ? const Center(
                                   child: Text(
-                                      'No doctors found for this department.'))
+                                      'No doctors found for this filter.'))
                               : ListView.separated(
                                   padding:
                                       const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                                  itemCount: vm.filteredDoctors.length,
+                                  itemCount: displayedDoctors.length,
                                   separatorBuilder: (_, __) =>
                                       const SizedBox(height: 12),
                                   itemBuilder: (context, index) {
-                                    final doctor = vm.filteredDoctors[index];
+                                    final doctor = displayedDoctors[index];
+                                    final fee = int.tryParse(
+                                            (doctor['fee'] ?? 0).toString()) ??
+                                        0;
+                                    final qual =
+                                        (doctor['qualification'] ?? '')
+                                            .toString();
                                     final available =
                                         doctor['is_available'] != false;
                                     final selected =
@@ -216,13 +280,21 @@ class _DoctorListViewState extends State<DoctorListView> {
                                                 const SizedBox(height: 3),
                                                 Text(
                                                   [
-                                                    doctor['specialization']
-                                                            ?.toString() ??
-                                                        'General physician',
+                                                    if ((doctor['department_name'] ?? '')
+                                                        .toString()
+                                                        .isNotEmpty)
+                                                      doctor['department_name']
+                                                          .toString(),
+                                                    if (qual.isNotEmpty)
+                                                      qual
+                                                    else
+                                                      doctor['specialization']
+                                                              ?.toString() ??
+                                                          'Specialist',
                                                     if (doctor[
                                                             'experience_years'] !=
                                                         null)
-                                                      '${doctor['experience_years']} yrs exp',
+                                                      '${doctor['experience_years']} yrs',
                                                   ].join(' · '),
                                                   style: const TextStyle(
                                                     fontSize: 12.5,
@@ -230,21 +302,37 @@ class _DoctorListViewState extends State<DoctorListView> {
                                                         AppColors.textSecondary,
                                                   ),
                                                 ),
-                                                if (doctor[
-                                                        'availability_hours'] !=
-                                                    null) ...[
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    doctor['availability_hours']
-                                                        .toString(),
-                                                    style: const TextStyle(
-                                                      fontSize: 11.5,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: AppColors.skyBlue,
-                                                    ),
-                                                  ),
-                                                ],
+                                                const SizedBox(height: 6),
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment:
+                                                      WrapCrossAlignment.center,
+                                                  children: [
+                                                    if (fee > 0)
+                                                      TurnlyStatusPill(
+                                                        label: 'Rs. $fee',
+                                                        bg: AppColors
+                                                            .primaryExtraLight,
+                                                        textColor: AppColors
+                                                            .primaryDark,
+                                                      ),
+                                                    if (doctor[
+                                                            'availability_hours'] !=
+                                                        null)
+                                                      Text(
+                                                        doctor['availability_hours']
+                                                            .toString(),
+                                                        style: const TextStyle(
+                                                          fontSize: 11.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              AppColors.skyBlue,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
                                               ],
                                             ),
                                           ),

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,6 +25,14 @@ class HospitalDetailView extends StatefulWidget {
 
 class _HospitalDetailViewState extends State<HospitalDetailView> {
   final PatientViewModel _patientVm = Get.find<PatientViewModel>();
+  final TextEditingController _searchC = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchC.dispose();
+    super.dispose();
+  }
 
   int get _resolvedHospitalId {
     if (widget.hospitalId != null && widget.hospitalId! > 0) {
@@ -159,7 +170,19 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
         final name = hospital['name'] ?? _resolvedHospitalName;
         final address = hospital['address'] ?? '';
         final city = hospital['city'] ?? '';
-        final timings = hospital['opd_timings'] ?? '9:00 AM - 8:00 PM';
+        final timings = (hospital['opd_timings'] ?? '').toString().isNotEmpty
+            ? hospital['opd_timings'].toString()
+            : '9:00 AM - 8:00 PM';
+        final emergencyPhone = (hospital['emergency_phone'] ?? '').toString();
+        final description = (hospital['description'] ?? '').toString();
+        final rawFacilities = hospital['facilities'];
+        final facilities = rawFacilities is List
+            ? rawFacilities
+                .map((e) => e.toString())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : <String>[];
+        final bookingEnabled = _patientVm.isHospitalBookingEnabled;
         final doctorsCount = _patientVm.doctors.length;
 
         final words = name.trim().split(RegExp(r'\s+'));
@@ -168,7 +191,16 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
             : name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
 
         final depts = _patientVm.departments;
-        final filteredDoctors = _patientVm.filteredDoctors;
+        final filteredDoctors = _patientVm.filteredDoctors.where((doc) {
+          if (_searchQuery.isEmpty) return true;
+          final dName = (doc['name'] ?? '').toString().toLowerCase();
+          final deptName =
+              (doc['department_name'] ?? '').toString().toLowerCase();
+          final spec = (doc['specialization'] ?? '').toString().toLowerCase();
+          return dName.contains(_searchQuery) ||
+              deptName.contains(_searchQuery) ||
+              spec.contains(_searchQuery);
+        }).toList();
         final selectedDocId = _patientVm.selectedDoctor.value?['id'];
 
         return CustomScrollView(
@@ -313,9 +345,145 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  if (!bookingEnabled) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.amber.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.pause_circle_outline_rounded,
+                            color: Colors.amber.shade900,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Online token bookings are currently paused by this hospital.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.amber.shade900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
+                  if (facilities.isNotEmpty ||
+                      emergencyPhone.isNotEmpty ||
+                      description.isNotEmpty) ...[
+                    TurnlyCard(
+                      padding: const EdgeInsets.all(14),
+                      radius: 16,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (description.isNotEmpty) ...[
+                            Text(
+                              description,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            if (facilities.isNotEmpty ||
+                                emergencyPhone.isNotEmpty)
+                              const SizedBox(height: 10),
+                          ],
+                          if (emergencyPhone.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.emergency_outlined,
+                                  size: 16,
+                                  color: AppColors.error,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Emergency: $emergencyPhone',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (facilities.isNotEmpty)
+                              const SizedBox(height: 8),
+                          ],
+                          if (facilities.isNotEmpty)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: facilities
+                                  .map(
+                                    (f) => TurnlyStatusPill(
+                                      label: f,
+                                      bg: AppColors.primaryExtraLight,
+                                      textColor: AppColors.primaryDark,
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Department & doctor search bar
+                  TextField(
+                    controller: _searchC,
+                    onChanged: (val) =>
+                        setState(() => _searchQuery = val.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: 'Search department or doctor in $name...',
+                      hintStyle: const TextStyle(
+                        color: AppColors.textHint,
+                        fontSize: 13.5,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: AppColors.primary,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _searchC.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide:
+                            const BorderSide(color: AppColors.subtleBorder),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                            color: AppColors.primary, width: 1.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   const Text(
                     'Departments',
                     style: TextStyle(
@@ -324,7 +492,7 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   if (depts.isEmpty)
                     const Text(
                       'No departments listed yet.',
@@ -335,43 +503,36 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                        children: depts.map((d) {
-                          final isSelected =
-                              _patientVm.selectedDepartmentId.value == d['id'];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
-                              onTap: () => _patientVm.selectDepartment(d['id']),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 9),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.surface,
-                                  borderRadius: BorderRadius.circular(22),
-                                  boxShadow: isSelected
-                                      ? AppColors.primaryShadow
-                                      : AppColors.softShadow,
-                                ),
-                                child: Text(
-                                  d['name'] ?? '',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : AppColors.textSecondary,
-                                  ),
-                                ),
+                        children: [
+                          _deptChip(
+                            'All',
+                            _patientVm.selectedDepartmentId.value == null,
+                            () => _patientVm.selectDepartment(null),
+                          ),
+                          const SizedBox(width: 8),
+                          ...depts.map((d) {
+                            final isSelected =
+                                _patientVm.selectedDepartmentId.value ==
+                                    d['id'];
+                            final count = int.tryParse(
+                                    (d['doctor_count'] ?? 0).toString()) ??
+                                0;
+                            final label = count > 0
+                                ? '${d['name'] ?? ''} ($count)'
+                                : (d['name'] ?? '').toString();
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _deptChip(
+                                label,
+                                isSelected,
+                                () => _patientVm.selectDepartment(d['id']),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                            );
+                          }),
+                        ],
                       ),
                     ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -408,7 +569,7 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                       padding: EdgeInsets.all(24),
                       child: Center(
                         child: Text(
-                          'No available doctors in this department.',
+                          'No available doctors match your filter.',
                           style: TextStyle(
                               fontSize: 13.5, color: AppColors.textSecondary),
                         ),
@@ -423,7 +584,11 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final doc = filteredDoctors[index];
-                        return _buildDoctorCard(doc, selectedDocId);
+                        return _buildDoctorCard(
+                          doc,
+                          selectedDocId,
+                          bookingEnabled: bookingEnabled,
+                        );
                       },
                     ),
                 ]),
@@ -434,7 +599,8 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
       }),
       bottomNavigationBar: Obx(() {
         final doc = _patientVm.selectedDoctor.value;
-        if (doc == null) return const SizedBox.shrink();
+        final bookingEnabled = _patientVm.isHospitalBookingEnabled;
+        if (doc == null || !bookingEnabled) return const SizedBox.shrink();
 
         return Container(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
@@ -522,17 +688,59 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
     );
   }
 
+  Widget _deptChip(String label, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: isSelected ? AppColors.primaryShadow : AppColors.softShadow,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: isSelected ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   String _getCurrentDeptName() {
     final deptId = _patientVm.selectedDepartmentId.value;
+    if (deptId == null) return 'All Departments';
     final dept =
         _patientVm.departments.firstWhereOrNull((d) => d['id'] == deptId);
     return dept != null ? dept['name'] : 'Department';
   }
 
-  Widget _buildDoctorCard(Map<String, dynamic> doc, dynamic selectedDocId) {
-    final name = doc['name'] ?? 'Doctor';
-    final spec = doc['specialization'] ?? 'Specialist';
+  Uint8List? _decodeDocPhoto(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final clean = raw.contains(',') ? raw.split(',').last : raw;
+      return base64Decode(clean);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildDoctorCard(
+    Map<String, dynamic> doc,
+    dynamic selectedDocId, {
+    bool bookingEnabled = true,
+  }) {
+    final name = (doc['name'] ?? 'Doctor').toString();
+    final spec = (doc['specialization'] ?? 'Specialist').toString();
+    final qual = (doc['qualification'] ?? '').toString();
+    final deptName = (doc['department_name'] ?? '').toString();
+    final fee = int.tryParse((doc['fee'] ?? 0).toString()) ?? 0;
     final exp = int.tryParse(doc['experience_years']?.toString() ?? '0') ?? 0;
+    final photoBytes = _decodeDocPhoto(doc['photo_base64']?.toString());
 
     final rawHours = doc['availability_hours']?.toString();
     final scheduleDays = doc['schedule_days'];
@@ -551,7 +759,7 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
       hours = '$daysText · $scheduleFrom - $scheduleTo';
     }
 
-    final isAvailable = doc['is_available'] != false;
+    final isAvailable = doc['is_available'] != false && bookingEnabled;
     final isSelected = selectedDocId != null && selectedDocId == doc['id'];
 
     final docWords = name.trim().split(RegExp(r'\s+'));
@@ -574,19 +782,27 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                   ? AppColors.primaryExtraLight
                   : AppColors.subtleBorder,
               borderRadius: BorderRadius.circular(16),
+              image: photoBytes != null
+                  ? DecorationImage(
+                      image: MemoryImage(photoBytes),
+                      fit: BoxFit.cover,
+                    )
+                  : null,
             ),
-            child: Center(
-              child: Text(
-                initials,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: isAvailable
-                      ? AppColors.primaryDark
-                      : AppColors.textSecondary,
-                ),
-              ),
-            ),
+            child: photoBytes == null
+                ? Center(
+                    child: Text(
+                      initials,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: isAvailable
+                            ? AppColors.primaryDark
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  )
+                : null,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -594,7 +810,7 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name,
+                  name.startsWith('Dr.') ? name : 'Dr. $name',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -603,13 +819,25 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  exp > 0 ? '$spec · $exp yrs exp' : spec,
+                  [
+                    if (deptName.isNotEmpty) deptName,
+                    if (qual.isNotEmpty) qual else spec,
+                    if (exp > 0) '$exp yrs',
+                  ].join(' · '),
                   style: const TextStyle(
                       fontSize: 12.5, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
+                    if (fee > 0) ...[
+                      TurnlyStatusPill(
+                        label: 'Rs. $fee',
+                        bg: AppColors.primaryExtraLight,
+                        textColor: AppColors.primaryDark,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     const Icon(Icons.access_time_rounded,
                         size: 12, color: AppColors.skyBlue),
                     const SizedBox(width: 4),

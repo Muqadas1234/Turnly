@@ -214,7 +214,8 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                                 fontWeight: FontWeight.w500,
                               ),
                               decoration: InputDecoration(
-                                hintText: 'Search hospitals or city...',
+                                hintText:
+                                    'Search hospital, city, department, or doctor...',
                                 hintStyle: const TextStyle(
                                   color: AppColors.textHint,
                                   fontSize: 13.5,
@@ -654,10 +655,22 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
     final name = hospital['name'] ?? 'Hospital';
     final city = hospital['city'] ?? '';
     final address = hospital['address'] ?? city;
-    final timings = hospital['opd_timings'] ?? 'OPD 9AM-8PM';
-    final facilityType = hospital['type']?.toString() ?? 'Hospital';
-    final doctorsCount =
-        int.tryParse(hospital['doctors_count']?.toString() ?? '0') ?? 0;
+    final timings = (hospital['opd_timings'] ?? '').toString().isNotEmpty
+        ? hospital['opd_timings'].toString()
+        : 'OPD 9AM-8PM';
+    final facilityType =
+        (hospital['hospital_type'] ?? hospital['type'] ?? 'Hospital')
+            .toString();
+    final doctorsCount = int.tryParse(
+          (hospital['doctor_count'] ?? hospital['doctors_count'] ?? 0)
+              .toString(),
+        ) ??
+        0;
+    final bookingEnabled = hospital['booking_enabled'] != false;
+    final rawDepts = hospital['department_names'];
+    final deptNames = rawDepts is List
+        ? rawDepts.map((e) => e.toString()).where((e) => e.isNotEmpty).take(3).toList()
+        : <String>[];
     final hospitalId = int.tryParse(hospital['id']?.toString() ?? '0') ?? 0;
 
     final words = name.trim().split(RegExp(r'\s+'));
@@ -753,10 +766,23 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                     _miniTag(timings, AppColors.skyBlueBg, AppColors.skyBlue),
                     if (doctorsCount > 0)
                       _miniTag(
-                        '$doctorsCount Doctors',
+                        '$doctorsCount Doctor${doctorsCount == 1 ? '' : 's'}',
                         AppColors.indigoBg,
                         AppColors.indigo,
                       ),
+                    if (!bookingEnabled)
+                      _miniTag(
+                        'Bookings Paused',
+                        Colors.amber.shade50,
+                        Colors.amber.shade900,
+                      ),
+                    ...deptNames.map(
+                      (d) => _miniTag(
+                        d,
+                        AppColors.primaryExtraLight,
+                        AppColors.primaryDark,
+                      ),
+                    ),
                   ],
                 ),
               ],
