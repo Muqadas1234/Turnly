@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../utils/app_colors.dart';
 import '../../services/api_service.dart';
+import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../widgets/custom_button.dart';
 
@@ -52,6 +52,7 @@ class _OtpSuccessViewState extends State<OtpSuccessView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -61,16 +62,23 @@ class _OtpSuccessViewState extends State<OtpSuccessView>
               ScaleTransition(
                 scale: _scaleAnim,
                 child: Container(
-                  width: 120,
-                  height: 120,
+                  width: 124,
+                  height: 124,
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.1),
+                    gradient: AppColors.servingGradient,
                     shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.success.withValues(alpha: 0.28),
+                        blurRadius: 28,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
                   ),
                   child: const Icon(
                     Icons.check_rounded,
                     size: 64,
-                    color: AppColors.success,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -78,28 +86,28 @@ class _OtpSuccessViewState extends State<OtpSuccessView>
               const Text(
                 'Account verified!',
                 style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 27,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
+                  letterSpacing: -0.4,
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 _userName.isNotEmpty
-                    ? 'Great, $_userName! Your account is verified.\nWelcome to Turnly!'
-                    : 'Your account is verified!\nWelcome to Turnly!',
+                    ? 'Welcome to Turnly, $_userName!\nYour digital queue assistant is ready.'
+                    : 'Your account is verified!\nWelcome to Turnly.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14.5,
                   color: AppColors.textSecondary,
                   height: 1.5,
                 ),
               ),
               const Spacer(flex: 3),
-
-              // reusable custom button
               CustomButton(
                 label: 'Get Started',
+                icon: Icons.arrow_forward_rounded,
                 onPressed: () => Get.offAllNamed(AppRoutes.home),
               ),
               const SizedBox(height: 32),

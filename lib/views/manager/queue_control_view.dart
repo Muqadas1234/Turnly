@@ -7,6 +7,7 @@ import '../../services/manager_api.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../viewmodels/manager_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 /// Live queue control for the hospital manager.
 /// Backend: GET /api/queue/stats (doctor list), GET /api/queue/:doctorId,
@@ -96,20 +97,19 @@ class _QueueControlViewState extends State<QueueControlView> {
     final isSelected = _tokenFilter == filterKey;
     return GestureDetector(
       onTap: () => setState(() => _tokenFilter = filterKey),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.tealPrimary : AppColors.surface,
+          color: isSelected ? AppColors.primary : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? AppColors.tealPrimary : AppColors.border,
-          ),
+          boxShadow: isSelected ? AppColors.primaryShadow : AppColors.softShadow,
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
             color: isSelected ? Colors.white : AppColors.textSecondary,
           ),
         ),
@@ -119,24 +119,28 @@ class _QueueControlViewState extends State<QueueControlView> {
 
   Widget _metricBadge(String label, String value, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: AppColors.softShadow,
       ),
       child: Column(
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(height: 3),
+          Icon(icon, size: 17, color: color),
+          const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color),
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w800, color: color),
           ),
           const SizedBox(height: 1),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+            style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -205,111 +209,125 @@ class _QueueControlViewState extends State<QueueControlView> {
       statusIcon = Icons.info_outline_rounded;
     }
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: status == 'serving' ? AppColors.success.withValues(alpha: 0.4) : AppColors.border,
-          width: status == 'serving' ? 1.5 : 1,
-        ),
-      ),
-      child: InkWell(
-        onTap: () => showPatientDoctorDetailsSheet(context, token: token, doctor: token),
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return TurnlyCard(
+      onTap: () => showPatientDoctorDetailsSheet(context, token: token, doctor: token),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      radius: 20,
+      borderColor: status == 'serving'
+          ? AppColors.success.withValues(alpha: 0.45)
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top row: Token #, Patient name, Status badge
+          Row(
             children: [
-              // Top row: Token #, Patient name, Status badge
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 19,
-                    backgroundColor: status == 'serving' ? AppColors.successBg : AppColors.tealLight,
-                    child: Text(
-                      '#$tokenNum',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: status == 'serving' ? AppColors.success : AppColors.tealPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          patientName,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textPrimary),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${relation.isNotEmpty ? relation : 'Self'}${patientAge != null ? ' · $patientAge yrs' : ''}${phone.isNotEmpty ? ' · 📞 $phone' : ''}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: statusBg,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(statusIcon, size: 14, color: statusColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          statusLabel,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Doctor & Room container
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
+                  gradient: status == 'serving'
+                      ? AppColors.servingGradient
+                      : null,
+                  color: status == 'serving'
+                      ? null
+                      : AppColors.primaryExtraLight,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Row(
+                child: Center(
+                  child: Text(
+                    '#$tokenNum',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: status == 'serving'
+                          ? Colors.white
+                          : AppColors.primaryDark,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.medical_services_rounded, size: 16, color: AppColors.tealPrimary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '$docName${docQual.isNotEmpty ? ' ($docQual)' : ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textPrimary),
-                          ),
-                          Text(
-                            '${deptName.isNotEmpty ? '$deptName · ' : ''}Room $room · 🕒 $timing',
-                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                          ),
-                        ],
+                    Text(
+                      patientName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textSecondary),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${relation.isNotEmpty ? relation : 'Self'}${patientAge != null ? ' · $patientAge yrs' : ''}${phone.isNotEmpty ? ' · $phone' : ''}',
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary),
+                    ),
                   ],
                 ),
               ),
+              TurnlyStatusPill(
+                label: statusLabel,
+                bg: statusBg,
+                textColor: statusColor,
+                icon: statusIcon,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Doctor & Room container
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryExtraLight,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.medical_services_rounded,
+                      size: 16, color: AppColors.primary),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$docName${docQual.isNotEmpty ? ' ($docQual)' : ''}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${deptName.isNotEmpty ? '$deptName · ' : ''}Room $room · $timing',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded,
+                    size: 18, color: AppColors.textHint),
+              ],
+            ),
+          ),
 
               // Priority & Notes
               if (isPriority || notes.isNotEmpty) ...[
@@ -410,9 +428,7 @@ class _QueueControlViewState extends State<QueueControlView> {
               ],
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 
   void _toast(Map<String, dynamic> r, {String ok = 'Done'}) {
@@ -461,63 +477,127 @@ class _QueueControlViewState extends State<QueueControlView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Queue control'),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Refresh queue',
-            onPressed: () => vm.fetchDashboard(date: _dateString),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => vm.fetchDashboard(date: _dateString),
-        child: Obx(() {
-          if (vm.isDashboardLoading.value && vm.todayQueues.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+      body: Column(
+        children: [
+          TurnlyHeroHeader(
+            bottomRadius: 26,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+            child: Row(
+              children: [
+                TurnlyBackButton(
+                  dark: true,
+                  onTap: () {
+                    if (Navigator.canPop(context)) {
+                      Get.back();
+                    } else {
+                      Get.offNamed(AppRoutes.managerDashboard);
+                    }
+                  },
                 ),
-                child: Row(
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Queue Control',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Manage live OPD appointments & tokens',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Material(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => vm.fetchDashboard(date: _dateString),
+                    child: const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(Icons.refresh_rounded,
+                          color: Colors.white, size: 20),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => vm.fetchDashboard(date: _dateString),
+              color: AppColors.primary,
+              child: Obx(() {
+                if (vm.isDashboardLoading.value && vm.todayQueues.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: TurnlyShimmerList(itemCount: 4, itemHeight: 120),
+                  );
+                }
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                   children: [
-                    const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.tealPrimary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    TurnlyCard(
+                      onTap: _pickDate,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      radius: 18,
+                      child: Row(
                         children: [
-                          const Text('Queue Date', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                          Text(
-                            DateUtils.isSameDay(_selectedDate, DateTime.now())
-                                ? 'Today (${DateFormat('d MMM yyyy').format(_selectedDate)})'
-                                : DateFormat('EEEE, d MMMM yyyy').format(_selectedDate),
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryExtraLight,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(Icons.calendar_today_rounded,
+                                size: 18, color: AppColors.primary),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Queue Date',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary)),
+                                Text(
+                                  DateUtils.isSameDay(
+                                          _selectedDate, DateTime.now())
+                                      ? 'Today (${DateFormat('d MMM yyyy').format(_selectedDate)})'
+                                      : DateFormat('EEEE, d MMMM yyyy')
+                                          .format(_selectedDate),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13.5,
+                                      color: AppColors.textPrimary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Text(
+                            'Change',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: _pickDate,
-                      icon: const Icon(Icons.edit_calendar_rounded, size: 16, color: AppColors.tealPrimary),
-                      label: const Text('Change date', style: TextStyle(color: AppColors.tealPrimary, fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ),
               // 4 Summary Metrics in a single modern row
               Row(
                 children: [
@@ -641,26 +721,37 @@ class _QueueControlViewState extends State<QueueControlView> {
                   ),
                 ),
               ],
-            ],
-          );
-        }),
+              ],
+            );
+          }),
+        ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
+        ],
+      ),
+      bottomNavigationBar: TurnlyBottomNav(
         currentIndex: 1,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.tealPrimary,
-        unselectedItemColor: AppColors.textSecondary,
         onTap: (index) {
           if (index == 0) Get.offNamed(AppRoutes.managerDashboard);
           if (index == 2) Get.offNamed(AppRoutes.doctorManagement);
           if (index == 3) Get.offNamed(AppRoutes.profile);
         },
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Dashboard'),
-          BottomNavigationBarItem(icon: Icon(Icons.assignment_outlined), label: 'Queue'),
-          BottomNavigationBarItem(icon: Icon(Icons.medical_services_outlined), label: 'Doctors'),
-          BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Profile'),
+          TurnlyNavItem(
+              label: 'Dashboard',
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home_rounded),
+          TurnlyNavItem(
+              label: 'Queue',
+              icon: Icons.assignment_outlined,
+              activeIcon: Icons.assignment_rounded),
+          TurnlyNavItem(
+              label: 'Doctors',
+              icon: Icons.medical_services_outlined,
+              activeIcon: Icons.medical_services_rounded),
+          TurnlyNavItem(
+              label: 'Profile',
+              icon: Icons.person_outline_rounded,
+              activeIcon: Icons.person_rounded),
         ],
       ),
     );

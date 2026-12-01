@@ -7,6 +7,7 @@ import 'package:pin_code_fields/pin_code_fields.dart';
 import '../../utils/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/mobile_ui.dart';
 
 class OtpView extends StatefulWidget {
   const OtpView({super.key});
@@ -58,8 +59,7 @@ class _OtpViewState extends State<OtpView> {
       Get.find<AuthViewModel>().verifyOtp(email: _email, otpCode: code);
     } else {
       Get.snackbar('Error', 'Please enter the 6-digit code',
-          backgroundColor: Colors.red.shade50,
-          colorText: Colors.red.shade800);
+          backgroundColor: AppColors.errorBg, colorText: AppColors.error);
     }
   }
 
@@ -68,138 +68,151 @@ class _OtpViewState extends State<OtpView> {
     final authVm = Get.find<AuthViewModel>();
 
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
-              IconButton(
-                onPressed: () => Get.back(),
-                icon: const Icon(Icons.arrow_back_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.grey.shade100,
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          TurnlyHeroHeader(
+            bottomRadius: 30,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                const SizedBox(height: 20),
+                const Text(
+                  'Verify email',
+                  style: TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: -0.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 32),
-              const Text(
-                'Verify email',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                const SizedBox(height: 6),
+                RichText(
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: Colors.white.withValues(alpha: 0.88),
+                      height: 1.45,
+                    ),
+                    children: [
+                      const TextSpan(text: 'We sent a 6-digit code to '),
+                      TextSpan(
+                        text: _email,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              RichText(
-                text: TextSpan(
-                  style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              child: TurnlyCard(
+                padding: const EdgeInsets.all(20),
+                radius: 24,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const TextSpan(text: 'We sent a 6-digit code to '),
-                    TextSpan(
-                      text: _email,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
+                    const Text(
+                      'Enter verification code',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    PinCodeTextField(
+                      appContext: context,
+                      length: 6,
+                      controller: _otpController,
+                      animationType: AnimationType.fade,
+                      keyboardType: TextInputType.number,
+                      pinTheme: PinTheme(
+                        shape: PinCodeFieldShape.box,
+                        borderRadius: BorderRadius.circular(14),
+                        fieldHeight: 54,
+                        fieldWidth: 44,
+                        activeFillColor: AppColors.primaryExtraLight,
+                        inactiveFillColor: AppColors.background,
+                        selectedFillColor: Colors.white,
+                        activeColor: AppColors.primary,
+                        inactiveColor: AppColors.border,
+                        selectedColor: AppColors.primaryLight,
+                      ),
+                      enableActiveFill: true,
+                      textStyle: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                      onCompleted: (code) {
+                        authVm.verifyOtp(email: _email, otpCode: code);
+                      },
+                      onChanged: (_) {},
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (!_canResend) ...[
+                          const Text(
+                            'Resend code in ',
+                            style: TextStyle(
+                                fontSize: 13.5, color: AppColors.textSecondary),
+                          ),
+                          Text(
+                            '0:${_secondsLeft.toString().padLeft(2, '0')}',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ] else
+                          GestureDetector(
+                            onTap: () {
+                              authVm.resendOtp(email: _email);
+                              _startTimer();
+                            },
+                            child: const Text(
+                              'Resend code',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Center(
+                      child: Text(
+                        'OTP can take up to a minute to arrive.',
+                        style: TextStyle(fontSize: 12, color: AppColors.textHint),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Obx(() => CustomButton(
+                          label: 'Verify & Continue',
+                          isLoading: authVm.isLoading.value,
+                          onPressed: _submit,
+                        )),
                   ],
                 ),
               ),
-              const SizedBox(height: 40),
-              const Text(
-                'Enter the 6-digit code',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              PinCodeTextField(
-                appContext: context,
-                length: 6,
-                controller: _otpController,
-                animationType: AnimationType.fade,
-                keyboardType: TextInputType.number,
-                pinTheme: PinTheme(
-                  shape: PinCodeFieldShape.box,
-                  borderRadius: BorderRadius.circular(12),
-                  fieldHeight: 56,
-                  fieldWidth: 48,
-                  activeFillColor: Colors.white,
-                  inactiveFillColor: Colors.grey.shade50,
-                  selectedFillColor: Colors.white,
-                  activeColor: AppColors.primary,
-                  inactiveColor: Colors.grey.shade300,
-                  selectedColor: AppColors.primaryLight,
-                ),
-                enableActiveFill: true,
-                textStyle: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-                onCompleted: (code) {
-                  authVm.verifyOtp(email: _email, otpCode: code);
-                },
-                onChanged: (_) {},
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (!_canResend) ...[
-                    const Text(
-                      'Resend code in ',
-                      style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-                    ),
-                    Text(
-                      '0:${_secondsLeft.toString().padLeft(2, '0')}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ] else
-                    GestureDetector(
-                      onTap: () {
-                        authVm.resendOtp(email: _email);
-                        _startTimer();
-                      },
-                      child: const Text(
-                        'Resend code',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Center(
-                child: Text(
-                  'OTP can take up to a minute.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textHint),
-                ),
-              ),
-              const SizedBox(height: 36),
-
-              // reusable custom button
-              Obx(() => CustomButton(
-                label: 'Verify',
-                isLoading: authVm.isLoading.value,
-                onPressed: _submit,
-              )),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

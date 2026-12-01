@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 
-// custom reusable primary filled button
+/// Mobile-native tactile primary button with soft shadow and optional gradient.
 class CustomButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -10,6 +10,7 @@ class CustomButton extends StatelessWidget {
   final Color textColor;
   final double height;
   final IconData? icon;
+  final bool useGradient;
 
   const CustomButton({
     super.key,
@@ -18,58 +19,73 @@ class CustomButton extends StatelessWidget {
     this.isLoading = false,
     this.backgroundColor = AppColors.primary,
     this.textColor = Colors.white,
-    this.height = 52,
+    this.height = 54,
     this.icon,
+    this.useGradient = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final disabled = isLoading || onPressed == null;
+    final showGradient =
+        !disabled && (useGradient || backgroundColor == AppColors.primary);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
       width: double.infinity,
       height: height,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: textColor,
-          disabledBackgroundColor: Colors.grey.shade300,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: Colors.white,
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 20, color: textColor),
-                    const SizedBox(width: 8),
-                  ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: showGradient ? AppColors.primaryGradient : null,
+        color: showGradient
+            ? null
+            : (disabled ? Colors.grey.shade300 : backgroundColor),
+        boxShadow: (!disabled &&
+                (backgroundColor == AppColors.primary || useGradient))
+            ? AppColors.primaryShadow
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: disabled ? null : onPressed,
+          borderRadius: BorderRadius.circular(16),
+          child: Center(
+            child: isLoading
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
                       color: textColor,
                     ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 20, color: textColor),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: disabled ? Colors.grey.shade600 : textColor,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+          ),
+        ),
       ),
     );
   }
 }
 
-// custom reusable text action button (e.g., links, switch screens)
+/// Custom reusable text action button (e.g., links, switch screens)
 class CustomTextButton extends StatelessWidget {
   final String? leadText;
   final String actionText;
@@ -97,12 +113,15 @@ class CustomTextButton extends StatelessWidget {
         ],
         GestureDetector(
           onTap: onTap,
-          child: Text(
-            actionText,
-            style: TextStyle(
-              color: actionColor,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Text(
+              actionText,
+              style: TextStyle(
+                color: actionColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
             ),
           ),
         ),

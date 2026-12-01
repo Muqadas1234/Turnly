@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import '../../utils/app_colors.dart';
+
 import '../../services/api_service.dart';
+import '../../utils/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/patient_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 import 'token_confirmation_view.dart';
 
 class BookingView extends StatefulWidget {
@@ -31,7 +33,6 @@ class _BookingViewState extends State<BookingView> {
   @override
   void initState() {
     super.initState();
-    // Safely extract arguments
     final args = (Get.arguments is Map) ? Get.arguments as Map : {};
     if (args['doctor'] is Map) {
       _doctor = Map<String, dynamic>.from(args['doctor'] as Map);
@@ -40,7 +41,6 @@ class _BookingViewState extends State<BookingView> {
       _hospital = Map<String, dynamic>.from(args['hospital'] as Map);
     }
 
-    // Resolve hospital ID from arguments, hospital map, or doctor map
     _hospitalId = int.tryParse(args['hospitalId']?.toString() ?? '') ??
         int.tryParse(_hospital['id']?.toString() ?? '') ??
         int.tryParse(_doctor['hospital_id']?.toString() ?? '') ??
@@ -48,11 +48,6 @@ class _BookingViewState extends State<BookingView> {
 
     _selectedDate = DateTime.now();
     _patientVm.fetchFamilyMembers();
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 
   Future<void> _confirmBooking() async {
@@ -104,11 +99,9 @@ class _BookingViewState extends State<BookingView> {
       );
 
       if (response['success'] == true) {
-        // Refresh active token in PatientViewModel
         await _patientVm.fetchActiveToken();
         if (!mounted) return;
         setState(() => _isSubmitting = false);
-        // Navigate to dedicated confirmation screen
         Get.to(() => const TokenConfirmationView());
         return;
       } else {
@@ -137,7 +130,6 @@ class _BookingViewState extends State<BookingView> {
     }
   }
 
-  // Opens date picker dialog allowing selection up to 30 days ahead
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final firstDate = DateTime(now.year, now.month, now.day);
@@ -152,7 +144,7 @@ class _BookingViewState extends State<BookingView> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: AppColors.adminPrimary,
+              primary: AppColors.primary,
               onPrimary: Colors.white,
               surface: AppColors.surface,
               onSurface: AppColors.textPrimary,
@@ -171,7 +163,8 @@ class _BookingViewState extends State<BookingView> {
   String _getDateSubtitle() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+    final target =
+        DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
     final diff = target.difference(today).inDays;
 
     return switch (diff) {
@@ -181,6 +174,9 @@ class _BookingViewState extends State<BookingView> {
     };
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   @override
   Widget build(BuildContext context) {
     final docName = _doctor['name'] ?? 'Doctor';
@@ -188,237 +184,468 @@ class _BookingViewState extends State<BookingView> {
     final hospName = _hospital['name'] ?? 'Hospital';
     final hours = _doctor['availability_hours'] ?? 'OPD Hours';
     final myName = _authVm.currentUser.value?['name'] ?? 'Patient';
+    final now = DateTime.now();
+    final tomorrow = now.add(const Duration(days: 1));
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, size: 20, color: AppColors.textPrimary),
-          onPressed: () => Get.back(),
-        ),
-        title: const Text(
-          'Book Token',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Doctor Information Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.adminPrimaryLight,
-                    child: Text(
-                      docName.isNotEmpty ? docName[0].toUpperCase() : 'D',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.adminPrimaryDark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          docName,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$spec · $hospName',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          hours,
-                          style: const TextStyle(fontSize: 11, color: AppColors.textHint),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 2. Appointment Date Picker
-            const Text(
-              'Appointment Date',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today_outlined, size: 20, color: AppColors.adminPrimary),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DateFormat('EEEE, d MMMM yyyy').format(_selectedDate),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _getDateSubtitle(),
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.keyboard_arrow_down, size: 18, color: AppColors.textSecondary),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // 3. Patient Selection (Myself vs Family/Other)
-            const Text(
-              'Patient',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
+      body: Column(
+        children: [
+          TurnlyHeroHeader(
+            bottomRadius: 26,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Row(
               children: [
-                ChoiceChip(
-                  label: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
-                      'Myself ($myName)',
-                      overflow: TextOverflow.ellipsis,
+                TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                const SizedBox(width: 12),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Book OPD Token',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  selected: _isForMyself,
-                  selectedColor: AppColors.adminPrimaryLight,
-                  onSelected: (_) => setState(() => _isForMyself = true),
-                ),
-                ChoiceChip(
-                  label: const Text('Family / Other'),
-                  selected: !_isForMyself,
-                  selectedColor: AppColors.adminPrimaryLight,
-                  onSelected: (_) => setState(() => _isForMyself = false),
+                    Text(
+                      'Confirm date & patient details',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            if (!_isForMyself) ...[
-              const SizedBox(height: 14),
-              Obx(() {
-                if (_patientVm.familyMembers.isEmpty) {
-                  return Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                    ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TurnlyCard(
+                    padding: const EdgeInsets.all(16),
+                    radius: 20,
                     child: Row(
                       children: [
-                        const Expanded(
-                          child: Text('No saved family members yet. Add a member before booking for them.'),
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGradient,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Center(
+                            child: Text(
+                              docName.isNotEmpty
+                                  ? docName[0].toUpperCase()
+                                  : 'D',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ),
-                        TextButton(
-                          onPressed: () => Get.toNamed('/family-members'),
-                          child: const Text('Add'),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                docName,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '$spec · $hospName',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              TurnlyStatusPill(
+                                label: hours,
+                                bg: AppColors.skyBlueBg,
+                                textColor: AppColors.skyBlue,
+                                icon: Icons.access_time_rounded,
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  );
-                }
-                return DropdownButtonFormField<int>(
-                  initialValue: _selectedFamilyMemberId,
-                  decoration: InputDecoration(
-                    labelText: 'Select family member',
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  items: _patientVm.familyMembers.map((member) {
-                    final id = int.tryParse(member['id']?.toString() ?? '');
-                    if (id == null) return null;
-                    return DropdownMenuItem<int>(
-                      value: id,
-                      child: Text('${member['name'] ?? 'Family member'} (${member['relation'] ?? 'Other'})'),
-                    );
-                  }).whereType<DropdownMenuItem<int>>().toList(),
-                  onChanged: (value) => setState(() => _selectedFamilyMemberId = value),
-                );
-              }),
-            ],
-          ],
-        ),
+                  const SizedBox(height: 24),
+
+                  const Text(
+                    'Appointment Date',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Quick mobile date pills (Today / Tomorrow / Custom)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _quickDateChip(
+                          label: 'Today',
+                          sub: DateFormat('d MMM').format(now),
+                          selected: _isSameDay(_selectedDate, now),
+                          onTap: () => setState(() => _selectedDate = now),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _quickDateChip(
+                          label: 'Tomorrow',
+                          sub: DateFormat('d MMM').format(tomorrow),
+                          selected: _isSameDay(_selectedDate, tomorrow),
+                          onTap: () => setState(() => _selectedDate = tomorrow),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _quickDateChip(
+                          label: 'Calendar',
+                          sub: 'Pick date',
+                          selected: !_isSameDay(_selectedDate, now) &&
+                              !_isSameDay(_selectedDate, tomorrow),
+                          onTap: _pickDate,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  TurnlyCard(
+                    onTap: _pickDate,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    radius: 16,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryExtraLight,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.calendar_today_rounded,
+                              size: 18, color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                DateFormat('EEEE, d MMMM yyyy')
+                                    .format(_selectedDate),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _getDateSubtitle(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.edit_calendar_outlined,
+                            size: 18, color: AppColors.textSecondary),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  const Text(
+                    'Who is this token for?',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _patientOptionCard(
+                          icon: Icons.person_outline_rounded,
+                          title: 'Myself',
+                          subtitle: myName,
+                          selected: _isForMyself,
+                          onTap: () => setState(() => _isForMyself = true),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _patientOptionCard(
+                          icon: Icons.family_restroom_rounded,
+                          title: 'Family',
+                          subtitle: 'Saved member',
+                          selected: !_isForMyself,
+                          onTap: () => setState(() => _isForMyself = false),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (!_isForMyself) ...[
+                    const SizedBox(height: 16),
+                    Obx(() {
+                      if (_patientVm.familyMembers.isEmpty) {
+                        return TurnlyCard(
+                          padding: const EdgeInsets.all(14),
+                          radius: 16,
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'No saved family members yet. Add a member before booking for them.',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => Get.toNamed('/family-members'),
+                                child: const Text(
+                                  'Add',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      return Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: AppColors.softShadow,
+                        ),
+                        child: DropdownButtonFormField<int>(
+                          initialValue: _selectedFamilyMemberId,
+                          decoration: InputDecoration(
+                            labelText: 'Select family member',
+                            filled: true,
+                            fillColor: AppColors.surface,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                  color: AppColors.subtleBorder),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                  color: AppColors.subtleBorder),
+                            ),
+                          ),
+                          items: _patientVm.familyMembers
+                              .map((member) {
+                                final id = int.tryParse(
+                                    member['id']?.toString() ?? '');
+                                if (id == null) return null;
+                                return DropdownMenuItem<int>(
+                                  value: id,
+                                  child: Text(
+                                      '${member['name'] ?? 'Family member'} (${member['relation'] ?? 'Other'})'),
+                                );
+                              })
+                              .whereType<DropdownMenuItem<int>>()
+                              .toList(),
+                          onChanged: (value) =>
+                              setState(() => _selectedFamilyMemberId = value),
+                        ),
+                      );
+                    }),
+                  ],
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16),
-        child: SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton(
-            onPressed: _isSubmitting ? null : _confirmBooking,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.adminPrimary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: _isSubmitting
-                ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-            )
-                : const Text(
-              'Confirm Booking',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          boxShadow: AppColors.navShadow,
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: _isSubmitting ? null : AppColors.primaryGradient,
+                color: _isSubmitting ? Colors.grey.shade300 : null,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: _isSubmitting ? null : AppColors.primaryShadow,
+              ),
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _confirmBooking,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Confirm Booking',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _quickDateChip({
+    required String label,
+    required String sub,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primaryExtraLight : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? AppColors.primary : Colors.white,
+            width: 1.5,
+          ),
+          boxShadow: AppColors.softShadow,
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: selected ? AppColors.primaryDark : AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              sub,
+              style: TextStyle(
+                fontSize: 11,
+                color: selected
+                    ? AppColors.primary
+                    : AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _patientOptionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return TurnlyCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      color: selected ? AppColors.primaryExtraLight : AppColors.surface,
+      borderColor: selected ? AppColors.primary : null,
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primary : AppColors.background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              size: 19,
+              color: selected ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: selected
+                        ? AppColors.primaryDark
+                        : AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

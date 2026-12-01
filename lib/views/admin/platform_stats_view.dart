@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../utils/app_colors.dart';
 import '../../viewmodels/admin_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 class PlatformStatsView extends StatelessWidget {
   const PlatformStatsView({super.key});
@@ -10,49 +11,64 @@ class PlatformStatsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = Get.find<AdminViewModel>();
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () async {
-          await vm.fetchStats();
-          await vm.fetchApprovedHospitals();
-        },
-        color: AppColors.adminPrimary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      children: [
+        TurnlyHeroHeader(
+          bottomRadius: 26,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Header row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Platform stats',
+                  Text(
+                    'Platform Stats',
                     style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.adminPrimary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Text(
-                      'Today',
-                      style: TextStyle(
-                        color: AppColors.surface,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Live hospital & token analytics',
+                    style: TextStyle(fontSize: 12.5, color: Colors.white70),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Text(
+                  'Today',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await vm.fetchStats();
+              await vm.fetchApprovedHospitals();
+            },
+            color: AppColors.adminPrimary,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
               // 2x2 Real Live Database Metrics Grid
               Obx(() {
@@ -329,6 +345,8 @@ class PlatformStatsView extends StatelessWidget {
           ),
         ),
       ),
+        ),
+      ],
     );
   }
 
@@ -364,30 +382,26 @@ class PlatformStatsView extends StatelessWidget {
     required String value,
     required String label,
   }) {
-    return Container(
+    return TurnlyCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
+      radius: 20,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: iconBg,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: iconColor, size: 20),
+            child: Icon(icon, color: iconColor, size: 22),
           ),
           const SizedBox(height: 16),
           Text(
             value,
             style: const TextStyle(
               fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
           ),
@@ -396,6 +410,7 @@ class PlatformStatsView extends StatelessWidget {
             label,
             style: const TextStyle(
               fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
             ),
           ),

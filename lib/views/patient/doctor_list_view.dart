@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../viewmodels/patient_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 /// Doctor directory for a selected hospital. Expects {hospitalId, hospital}.
 class DoctorListView extends StatefulWidget {
@@ -26,12 +27,14 @@ class _DoctorListViewState extends State<DoctorListView> {
         : Get.put(PatientViewModel());
 
     final args = Get.arguments;
-    final data = args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
+    final data =
+        args is Map ? Map<String, dynamic>.from(args) : <String, dynamic>{};
     hospital = data['hospital'] is Map
         ? Map<String, dynamic>.from(data['hospital'] as Map)
         : <String, dynamic>{};
     hospitalId = int.tryParse(
-          (data['hospitalId'] ?? data['hospital_id'] ?? hospital['id'] ?? '').toString(),
+          (data['hospitalId'] ?? data['hospital_id'] ?? hospital['id'] ?? '')
+              .toString(),
         ) ??
         0;
 
@@ -46,143 +49,298 @@ class _DoctorListViewState extends State<DoctorListView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Obx(() => Text(
-              vm.currentHospital.value?['name']?.toString() ??
-                  hospital['name']?.toString() ??
-                  'Doctors',
-            )),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-      ),
-      body: hospitalId <= 0
-          ? const Center(child: Text('Hospital information is missing. Go back and select a hospital.'))
-          : Obx(() {
-              if (vm.isLoadingDetails.value) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (vm.errorMessage.value.isNotEmpty && vm.doctors.isEmpty) {
-                return _MessageState(
-                  message: vm.errorMessage.value,
-                  onRetry: () => vm.fetchHospitalDetails(hospitalId),
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (vm.departments.isNotEmpty)
-                    SizedBox(
-                      height: 62,
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        scrollDirection: Axis.horizontal,
+      body: Column(
+        children: [
+          TurnlyHeroHeader(
+            bottomRadius: 24,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+            child: Row(
+              children: [
+                TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Obx(() => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ChoiceChip(
-                            label: const Text('All'),
-                            selected: vm.selectedDepartmentId.value == null,
-                            onSelected: (_) => vm.selectDepartment(null),
+                          Text(
+                            vm.currentHospital.value?['name']?.toString() ??
+                                hospital['name']?.toString() ??
+                                'Doctors',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          ...vm.departments.map((department) {
-                            final id = int.tryParse(
-                              (department['id'] ?? department['department_id'] ?? '').toString(),
-                            );
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(department['name']?.toString() ?? 'Department'),
-                                selected: vm.selectedDepartmentId.value == id,
-                                onSelected: (_) => vm.selectDepartment(id),
-                              ),
-                            );
-                          }),
+                          Text(
+                            'Select a doctor to book token',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      )),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: hospitalId <= 0
+                ? const Center(
                     child: Text(
-                      '${vm.filteredDoctors.length} doctors available',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      'Hospital information is missing. Go back and select a hospital.',
                     ),
-                  ),
-                  Expanded(
-                    child: vm.filteredDoctors.isEmpty
-                        ? const Center(child: Text('No doctors found for this department.'))
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                            itemCount: vm.filteredDoctors.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 10),
-                            itemBuilder: (context, index) {
-                              final doctor = vm.filteredDoctors[index];
-                              final available = doctor['is_available'] != false;
-                              final selected = vm.selectedDoctor.value?['id'] == doctor['id'];
-                              return Card(
-                                elevation: 0,
-                                color: AppColors.surface,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  side: BorderSide(
-                                    color: selected ? AppColors.adminPrimary : AppColors.border,
-                                  ),
+                  )
+                : Obx(() {
+                    if (vm.isLoadingDetails.value) {
+                      return const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: TurnlyShimmerList(itemCount: 5, itemHeight: 90),
+                      );
+                    }
+                    if (vm.errorMessage.value.isNotEmpty && vm.doctors.isEmpty) {
+                      return _MessageState(
+                        message: vm.errorMessage.value,
+                        onRetry: () => vm.fetchHospitalDetails(hospitalId),
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (vm.departments.isNotEmpty)
+                          SizedBox(
+                            height: 62,
+                            child: ListView(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 12),
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                _deptChip(
+                                  'All',
+                                  vm.selectedDepartmentId.value == null,
+                                  () => vm.selectDepartment(null),
                                 ),
-                                child: ListTile(
-                                  onTap: available ? () => vm.selectDoctor(doctor) : null,
-                                  leading: const CircleAvatar(
-                                    backgroundColor: AppColors.adminPrimaryLight,
-                                    child: Icon(Icons.medical_services_outlined, color: AppColors.adminPrimary),
-                                  ),
-                                  title: Text(
-                                    doctor['name']?.toString() ?? 'Doctor',
-                                    style: const TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                  subtitle: Text([
-                                    doctor['specialization']?.toString() ?? 'General physician',
-                                    if (doctor['experience_years'] != null)
-                                      '${doctor['experience_years']} years experience',
-                                    if (doctor['availability_hours'] != null)
-                                      doctor['availability_hours'].toString(),
-                                  ].join(' · ')),
-                                  trailing: Icon(
-                                    selected ? Icons.check_circle : Icons.chevron_right,
-                                    color: selected ? AppColors.adminPrimary : AppColors.textHint,
-                                  ),
-                                ),
-                              );
-                            },
+                                const SizedBox(width: 8),
+                                ...vm.departments.map((department) {
+                                  final id = int.tryParse(
+                                    (department['id'] ??
+                                            department['department_id'] ??
+                                            '')
+                                        .toString(),
+                                  );
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: _deptChip(
+                                      department['name']?.toString() ??
+                                          'Department',
+                                      vm.selectedDepartmentId.value == id,
+                                      () => vm.selectDepartment(id),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
                           ),
-                  ),
-                ],
-              );
-            }),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+                          child: Text(
+                            '${vm.filteredDoctors.length} doctors available',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: vm.filteredDoctors.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                      'No doctors found for this department.'))
+                              : ListView.separated(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                  itemCount: vm.filteredDoctors.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final doctor = vm.filteredDoctors[index];
+                                    final available =
+                                        doctor['is_available'] != false;
+                                    final selected =
+                                        vm.selectedDoctor.value?['id'] ==
+                                            doctor['id'];
+                                    return TurnlyCard(
+                                      onTap: available
+                                          ? () => vm.selectDoctor(doctor)
+                                          : null,
+                                      padding: const EdgeInsets.all(14),
+                                      radius: 18,
+                                      borderColor:
+                                          selected ? AppColors.primary : null,
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 48,
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  AppColors.primaryExtraLight,
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                            ),
+                                            child: const Icon(
+                                              Icons.medical_services_outlined,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  doctor['name']?.toString() ??
+                                                      'Doctor',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Text(
+                                                  [
+                                                    doctor['specialization']
+                                                            ?.toString() ??
+                                                        'General physician',
+                                                    if (doctor[
+                                                            'experience_years'] !=
+                                                        null)
+                                                      '${doctor['experience_years']} yrs exp',
+                                                  ].join(' · '),
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                                if (doctor[
+                                                        'availability_hours'] !=
+                                                    null) ...[
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    doctor['availability_hours']
+                                                        .toString(),
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.skyBlue,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                          Icon(
+                                            selected
+                                                ? Icons.check_circle_rounded
+                                                : Icons.chevron_right_rounded,
+                                            color: selected
+                                                ? AppColors.primary
+                                                : AppColors.textHint,
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
+                    );
+                  }),
+          ),
+        ],
+      ),
       bottomNavigationBar: Obx(() {
         final doctor = vm.selectedDoctor.value;
-        return SafeArea(
-          minimum: const EdgeInsets.all(16),
-          child: ElevatedButton(
-            onPressed: doctor == null
-                ? null
-                : () => Get.toNamed(
-                      AppRoutes.booking,
-                      arguments: {
-                        'doctor': doctor,
-                        'hospital': vm.currentHospital.value ?? hospital,
-                        'hospitalId': hospitalId,
-                      },
+        if (doctor == null) return const SizedBox.shrink();
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: AppColors.navShadow,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppColors.primaryShadow,
+                ),
+                child: ElevatedButton(
+                  onPressed: () => Get.toNamed(
+                    AppRoutes.booking,
+                    arguments: {
+                      'doctor': doctor,
+                      'hospital': vm.currentHospital.value ?? hospital,
+                      'hospitalId': hospitalId,
+                    },
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Text(
+                    'Continue to Booking',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.adminPrimary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
+              ),
             ),
-            child: const Text('Continue to booking'),
           ),
         );
       }),
+    );
+  }
+
+  Widget _deptChip(String label, bool selected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: selected ? AppColors.primaryShadow : AppColors.softShadow,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }

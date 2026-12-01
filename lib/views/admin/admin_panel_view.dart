@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../utils/app_colors.dart';
 import '../../viewmodels/admin_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 import 'platform_stats_view.dart';
 import 'review_registration_view.dart';
 
@@ -29,7 +30,7 @@ class AdminPanelView extends StatelessWidget {
             return _buildApprovalsTab(context, vm);
         }
       }),
-      bottomNavigationBar: Obx(() => BottomNavigationBar(
+      bottomNavigationBar: Obx(() => TurnlyBottomNav(
         currentIndex: vm.selectedTab.value,
         onTap: (index) {
           vm.selectedTab.value = index;
@@ -37,32 +38,25 @@ class AdminPanelView extends StatelessWidget {
           if (index == 1) vm.fetchStats();
           if (index == 2) vm.fetchManagers();
         },
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: AppColors.adminPrimary,
-        unselectedItemColor: AppColors.textSecondary,
-        selectedFontSize: 12,
-        unselectedFontSize: 12,
-        backgroundColor: AppColors.surface,
-        elevation: 8,
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.verified_user_outlined, size: 22),
-            activeIcon: Icon(Icons.verified_user, size: 22),
+          TurnlyNavItem(
+            icon: Icons.verified_user_outlined,
+            activeIcon: Icons.verified_user_rounded,
             label: 'Approvals',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart_outlined, size: 22),
-            activeIcon: Icon(Icons.bar_chart, size: 22),
+          TurnlyNavItem(
+            icon: Icons.bar_chart_outlined,
+            activeIcon: Icons.bar_chart_rounded,
             label: 'Stats',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.manage_accounts_outlined, size: 22),
-            activeIcon: Icon(Icons.manage_accounts, size: 22),
+          TurnlyNavItem(
+            icon: Icons.manage_accounts_outlined,
+            activeIcon: Icons.manage_accounts_rounded,
             label: 'Managers',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline, size: 22),
-            activeIcon: Icon(Icons.person, size: 22),
+          TurnlyNavItem(
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
             label: 'Profile',
           ),
         ],
@@ -72,59 +66,61 @@ class AdminPanelView extends StatelessWidget {
 
   // Tab 0: Approvals screen
   Widget _buildApprovalsTab(BuildContext context, AdminViewModel vm) {
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () => vm.fetchHospitals(),
-        color: AppColors.adminPrimary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      children: [
+        TurnlyHeroHeader(
+          bottomRadius: 26,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Row(
             children: [
-              // Header row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Admin panel',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Admin Portal',
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
                       ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Review hospital registrations',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
                     ),
-                    child: IconButton(
-                      icon: const Icon(
-                        Icons.notifications_none,
-                        size: 20,
-                        color: AppColors.textPrimary,
-                      ),
-                      onPressed: () {},
+                    SizedBox(height: 3),
+                    Text(
+                      'Review hospital registrations & licenses',
+                      style: TextStyle(fontSize: 12.5, color: Colors.white70),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
+              Material(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => vm.fetchHospitals(),
+                  child: const SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Icon(Icons.refresh_rounded,
+                        size: 20, color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => vm.fetchHospitals(),
+            color: AppColors.adminPrimary,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
               // Filter chips row (Pending, Approved, Rejected, Suspended)
               Obx(() => SingleChildScrollView(
@@ -170,12 +166,7 @@ class AdminPanelView extends StatelessWidget {
               // Hospital cards list
               Obx(() {
                 if (vm.isLoading.value) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 60),
-                    child: Center(
-                      child: CircularProgressIndicator(color: AppColors.adminPrimary),
-                    ),
-                  );
+                  return const TurnlyShimmerList(itemCount: 3, itemHeight: 150);
                 }
 
                 if (vm.hospitals.isEmpty) {
@@ -205,6 +196,8 @@ class AdminPanelView extends StatelessWidget {
           ),
         ),
       ),
+        ),
+      ],
     );
   }
 
@@ -382,11 +375,11 @@ class AdminPanelView extends StatelessWidget {
         : name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: AppColors.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,33 +672,46 @@ class AdminPanelView extends StatelessWidget {
   Widget _buildManagersTab(BuildContext context, AdminViewModel vm) {
     final searchController = TextEditingController(text: vm.managerSearchText.value);
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () => vm.fetchManagers(),
-        color: AppColors.adminPrimary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      children: [
+        const TurnlyHeroHeader(
+          bottomRadius: 26,
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Row(
             children: [
-              const Text(
-                'Hospital Managers',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hospital Managers',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Registered hospital managers & facilities',
+                      style: TextStyle(fontSize: 12.5, color: Colors.white70),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Overview of registered hospital managers and facilities',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => vm.fetchManagers(),
+            color: AppColors.adminPrimary,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
               // Search field
               TextField(
@@ -951,6 +957,8 @@ class AdminPanelView extends StatelessWidget {
           ),
         ),
       ),
+        ),
+      ],
     );
   }
 
@@ -984,87 +992,106 @@ class AdminPanelView extends StatelessWidget {
   // Tab 3: Admin Profile screen
   Widget _buildProfileTab(BuildContext context) {
     final authVm = Get.find<AuthViewModel>();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Profile',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppColors.adminPrimary.withValues(alpha: 0.1),
-                    child: const Icon(
-                      Icons.admin_panel_settings,
-                      size: 28,
-                      color: AppColors.adminPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'System Administrator',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Platform Management',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => authVm.logout(),
-                icon: const Icon(Icons.logout, size: 20),
-                label: const Text('Logout'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red.shade600,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+    return Column(
+      children: [
+        TurnlyHeroHeader(
+          bottomRadius: 28,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Admin Profile',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.admin_panel_settings_rounded,
+                        size: 28,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'System Administrator',
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Platform Verification & Operations',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    onPressed: () => authVm.logout(),
+                    icon: const Icon(Icons.logout_rounded, size: 20),
+                    label: const Text(
+                      'Log out',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.errorBg,
+                      foregroundColor: AppColors.error,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

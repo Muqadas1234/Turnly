@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../services/notification_service.dart';
 import '../../utils/app_colors.dart';
 import '../../viewmodels/notifications_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 /// Notification Center: today's and earlier queue/booking updates.
 class AlertsView extends StatelessWidget {
@@ -15,19 +16,15 @@ class AlertsView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(vm: vm),
-            Expanded(child: _Body(vm: vm)),
-          ],
-        ),
+      body: Column(
+        children: [
+          _Header(vm: vm),
+          Expanded(child: _Body(vm: vm)),
+        ],
       ),
     );
   }
 }
-
-// ---------------------------------------------------------------- header
 
 class _Header extends StatelessWidget {
   final NotificationsViewModel vm;
@@ -35,23 +32,14 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+    return TurnlyHeroHeader(
+      bottomRadius: 26,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
       child: Row(
         children: [
-          Material(
-            color: AppColors.surface,
-            shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => Navigator.of(context).maybePop(),
-              child: const SizedBox(
-                width: 38,
-                height: 38,
-                child: Icon(Icons.chevron_left_rounded,
-                    size: 24, color: AppColors.textPrimary),
-              ),
-            ),
+          TurnlyBackButton(
+            dark: true,
+            onTap: () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -59,15 +47,15 @@ class _Header extends StatelessWidget {
               'Notifications',
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
               ),
             ),
           ),
           Obx(() {
             if (vm.unreadCount == 0) return const SizedBox.shrink();
             return Material(
-              color: AppColors.tealLight,
+              color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(20),
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
@@ -77,9 +65,9 @@ class _Header extends StatelessWidget {
                   child: Text(
                     'Mark all read',
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.tealPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -92,8 +80,6 @@ class _Header extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ body
-
 class _Body extends StatelessWidget {
   final NotificationsViewModel vm;
   const _Body({required this.vm});
@@ -105,8 +91,9 @@ class _Body extends StatelessWidget {
     final items = vm.items.toList();
 
     if (vm.isLoading.value && items.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.tealPrimary),
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: TurnlyShimmerList(itemCount: 5, itemHeight: 82),
       );
     }
 
@@ -118,7 +105,7 @@ class _Body extends StatelessWidget {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+            SizedBox(height: MediaQuery.of(context).size.height * 0.16),
             _MessageState(
               icon: error == null
                   ? Icons.notifications_none_rounded
@@ -143,7 +130,7 @@ class _Body extends StatelessWidget {
       onRefresh: vm.load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           if (today.isNotEmpty) ...[
             const _SectionLabel('TODAY'),
@@ -166,21 +153,19 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
       child: Text(
         text,
         style: const TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.8,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.9,
           color: AppColors.textSecondary,
         ),
       ),
     );
   }
 }
-
-// ------------------------------------------------------------------ card
 
 class _NotificationCard extends StatelessWidget {
   final AppNotification n;
@@ -193,76 +178,65 @@ class _NotificationCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            // unread = teal outline, read = plain grey outline
-            color: n.isRead ? AppColors.border : AppColors.tealBorder,
-            width: n.isRead ? 1 : 1.5,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => _open(context),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: style.background,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(style.icon, size: 20, color: style.color),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+      child: TurnlyCard(
+        onTap: () => _open(context),
+        padding: const EdgeInsets.all(14),
+        radius: 18,
+        borderColor: n.isRead ? null : AppColors.primaryLight,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: style.background,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(style.icon, size: 20, color: style.color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              n.title,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
+                      Expanded(
+                        child: Text(
+                          n.title,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _timeLabel(n.createdAt),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textHint,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(width: 8),
                       Text(
-                        n.body,
+                        _timeLabel(n.createdAt),
                         style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: AppColors.textSecondary,
+                          fontSize: 11.5,
+                          color: AppColors.textHint,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    n.body,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -271,7 +245,6 @@ class _NotificationCard extends StatelessWidget {
   void _open(BuildContext context) {
     vm.markRead(n);
 
-    // Queue/booking alerts open the patient's My Tokens tab.
     final isTokenAlert = n.type.startsWith('token_') ||
         n.type == 'turn_near' ||
         n.type.startsWith('priority_');
@@ -283,8 +256,6 @@ class _NotificationCard extends StatelessWidget {
     }
   }
 }
-
-// ----------------------------------------------------------- empty/error
 
 class _MessageState extends StatelessWidget {
   final IconData icon;
@@ -304,55 +275,56 @@ class _MessageState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              color: AppColors.tealLight,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 34, color: AppColors.tealPrimary),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13.5,
-              height: 1.4,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          if (actionLabel != null) ...[
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.tealPrimary,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: TurnlyCard(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                color: AppColors.tealLight,
+                shape: BoxShape.circle,
               ),
-              child: Text(actionLabel!),
+              child: Icon(icon, size: 34, color: AppColors.tealPrimary),
             ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            if (actionLabel != null) ...[
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.tealPrimary,
+                ),
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
-
-// --------------------------------------------------------------- helpers
 
 class _IconStyle {
   final IconData icon;
@@ -361,7 +333,6 @@ class _IconStyle {
   const _IconStyle(this.icon, this.color, this.background);
 }
 
-/// Icon + colours per notification type (types come from the backend notify.js).
 _IconStyle _styleFor(String type) {
   switch (type) {
     case 'token_called':
@@ -387,11 +358,11 @@ _IconStyle _styleFor(String type) {
       return const _IconStyle(
           Icons.person_off_outlined, AppColors.adminOrange, AppColors.suspendedBg);
     case 'hospital_suspended':
-      return const _IconStyle(
-          Icons.pause_circle_outline_rounded, AppColors.warning, AppColors.suspendedBg);
+      return const _IconStyle(Icons.pause_circle_outline_rounded,
+          AppColors.warning, AppColors.suspendedBg);
     default:
-      return const _IconStyle(
-          Icons.notifications_none_rounded, AppColors.tealPrimary, AppColors.tealLight);
+      return const _IconStyle(Icons.notifications_none_rounded,
+          AppColors.tealPrimary, AppColors.tealLight);
   }
 }
 
@@ -403,7 +374,6 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// 2m, 18m, 1h for today; "10 Nov" for earlier days.
 String _timeLabel(DateTime t) {
   final now = DateTime.now();
   final diff = now.difference(t);

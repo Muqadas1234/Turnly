@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../viewmodels/manager_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 class ManagerDashboardView extends StatefulWidget {
   const ManagerDashboardView({super.key});
@@ -26,22 +27,29 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          'Hospital Manager',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ),
       body: Obx(() {
         if (vm.isLoading.value && vm.currentHospital.value == null) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.tealPrimary),
+          return const Column(
+            children: [
+              TurnlyHeroHeader(
+                bottomRadius: 28,
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 22),
+                child: Text(
+                  'Hospital Manager',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: TurnlyShimmerList(itemCount: 4, itemHeight: 90),
+                ),
+              ),
+            ],
           );
         }
 
@@ -49,183 +57,287 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
         final status = hospital?.status ?? 'pending';
         final isPending = status == 'pending';
 
-        return SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.tealLight,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.local_hospital_rounded,
-                        color: AppColors.tealPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        return RefreshIndicator(
+          onRefresh: () async {
+            await vm.loadMyHospital(routeByStatus: false);
+            await vm.fetchDashboard();
+          },
+          color: AppColors.primary,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: TurnlyHeroHeader(
+                  bottomRadius: 28,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            hospital?.name ?? 'Your Hospital',
-                            style: const TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                          const Expanded(
+                            child: Text(
+                              'Manager Portal',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.3,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            hospital?.city.isNotEmpty == true
-                                ? '${hospital!.city} · ${hospital.opdTimings}'
-                                : 'OPD Management',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
+                          Material(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: vm.fetchDashboard,
+                              child: const SizedBox(
+                                width: 42,
+                                height: 42,
+                                child: Icon(
+                                  Icons.refresh_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: isPending ? AppColors.suspendedBg : AppColors.tealLight,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        isPending ? 'Pending' : 'Approved',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: isPending ? AppColors.suspendedText : AppColors.tealPrimary,
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.local_hospital_rounded,
+                                color: AppColors.primaryDark,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    hospital?.name ?? 'Your Hospital',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 16.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    hospital?.city.isNotEmpty == true
+                                        ? '${hospital!.city} · ${hospital.opdTimings}'
+                                        : 'OPD Management',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            TurnlyStatusPill(
+                              label: isPending ? 'Pending' : 'Approved',
+                              bg: isPending
+                                  ? AppColors.suspendedBg
+                                  : Colors.white,
+                              textColor: isPending
+                                  ? AppColors.suspendedText
+                                  : AppColors.primaryDark,
+                              showDot: !isPending,
+                            ),
+                          ],
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Today at a glance',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: vm.fetchDashboard,
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text(
+                            'Refresh',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                    const SizedBox(height: 8),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 1.95,
+                      children: [
+                        _metricTile(
+                          'Tokens today',
+                          vm.tokensToday.value.toString(),
+                          Icons.confirmation_number_outlined,
+                          AppColors.primary,
+                          AppColors.primaryExtraLight,
+                        ),
+                        _metricTile(
+                          'In queue',
+                          vm.inQueueNow.value.toString(),
+                          Icons.groups_outlined,
+                          AppColors.warning,
+                          AppColors.warningBg,
+                        ),
+                        _metricTile(
+                          'Patients served',
+                          vm.patientsServed.value.toString(),
+                          Icons.check_circle_outline_rounded,
+                          AppColors.successDark,
+                          AppColors.successBg,
+                        ),
+                        _metricTile(
+                          'Avg. consult.',
+                          '${vm.avgConsultationMins.value} min',
+                          Icons.timer_outlined,
+                          AppColors.skyBlue,
+                          AppColors.skyBlueBg,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Hospital Controls',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildActionTile(
+                      icon: Icons.assignment_turned_in_outlined,
+                      iconColor: AppColors.primary,
+                      iconBg: AppColors.primaryExtraLight,
+                      title: 'Queue Control',
+                      subtitle: 'Call next patient & manage live OPD tokens',
+                      onTap: () => Get.toNamed(AppRoutes.queueControl),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildActionTile(
+                      icon: Icons.layers_outlined,
+                      iconColor: AppColors.indigo,
+                      iconBg: AppColors.indigoBg,
+                      title: 'Departments',
+                      subtitle: 'Manage hospital departments & token limits',
+                      onTap: () => Get.toNamed(AppRoutes.manageDepartments),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildActionTile(
+                      icon: Icons.medical_services_outlined,
+                      iconColor: AppColors.skyBlue,
+                      iconBg: AppColors.skyBlueBg,
+                      title: 'Doctors',
+                      subtitle: 'Add & manage doctors across departments',
+                      onTap: () => Get.toNamed(AppRoutes.doctorManagement),
+                    ),
+                  ]),
                 ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Today at a glance',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 2.15,
-                children: [
-                  _metricTile('Tokens today', vm.tokensToday.value.toString(), Icons.confirmation_number_outlined),
-                  _metricTile('In queue', vm.inQueueNow.value.toString(), Icons.groups_outlined),
-                  _metricTile('Patients served', vm.patientsServed.value.toString(), Icons.check_circle_outline),
-                  _metricTile('Avg. consult.', '${vm.avgConsultationMins.value} min', Icons.timer_outlined),
-                ],
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: vm.fetchDashboard,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Refresh stats'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildActionTile(
-                icon: Icons.layers_outlined,
-                title: 'Departments',
-                subtitle: 'Manage hospital departments & daily token limits',
-                onTap: () => Get.toNamed(AppRoutes.manageDepartments),
-              ),
-              const SizedBox(height: 12),
-              _buildActionTile(
-                icon: Icons.assignment_outlined,
-                title: 'Queue Control',
-                subtitle: 'Call next token & manage live patient queues',
-                onTap: () => Get.toNamed(AppRoutes.queueControl),
-              ),
-              const SizedBox(height: 12),
-              _buildActionTile(
-                icon: Icons.medical_services_outlined,
-                title: 'Doctors',
-                subtitle: 'Add & manage doctors across departments',
-                onTap: () => Get.toNamed(AppRoutes.doctorManagement),
               ),
             ],
-            ),
           ),
         );
       }),
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: TurnlyBottomNav(
         currentIndex: 0,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.tealPrimary,
-        unselectedItemColor: AppColors.textSecondary,
-        selectedFontSize: 11.5,
-        unselectedFontSize: 11.5,
         onTap: (index) {
           if (index == 1) Get.toNamed(AppRoutes.queueControl);
           if (index == 2) Get.toNamed(AppRoutes.doctorManagement);
           if (index == 3) Get.toNamed(AppRoutes.profile);
         },
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
+          TurnlyNavItem(
             label: 'Dashboard',
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home_rounded,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_outlined),
+          TurnlyNavItem(
             label: 'Queue',
+            icon: Icons.assignment_outlined,
+            activeIcon: Icons.assignment_rounded,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.medical_services_outlined),
+          TurnlyNavItem(
             label: 'Doctors',
+            icon: Icons.medical_services_outlined,
+            activeIcon: Icons.medical_services_rounded,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
+          TurnlyNavItem(
             label: 'Profile',
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
           ),
         ],
       ),
     );
   }
 
-  Widget _metricTile(String title, String value, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget _metricTile(
+    String title,
+    String value,
+    IconData icon,
+    Color iconColor,
+    Color iconBg,
+  ) {
+    return TurnlyCard(
+      padding: const EdgeInsets.all(14),
+      radius: 18,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.tealPrimary),
-          const SizedBox(width: 8),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: iconColor),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -235,13 +347,21 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -253,58 +373,65 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
 
   Widget _buildActionTile({
     required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return InkWell(
+    return TurnlyCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: AppColors.tealLight,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: AppColors.tealPrimary, size: 22),
+      padding: const EdgeInsets.all(15),
+      radius: 20,
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(14),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+            child: Icon(icon, color: iconColor, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
-          ],
-        ),
+          ),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.primaryDark,
+              size: 20,
+            ),
+          ),
+        ],
       ),
     );
   }

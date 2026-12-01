@@ -5,6 +5,7 @@ import '../../services/api_service.dart';
 import '../../services/manager_api.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
+import '../../widgets/mobile_ui.dart';
 
 class DoctorManagementView extends StatefulWidget {
   const DoctorManagementView({super.key});
@@ -229,40 +230,31 @@ _handleBack();
 },
 child: Scaffold(
 backgroundColor: AppColors.background,
-body: SafeArea(
-child: Column(
+body: Column(
 children: [
-// Top App Bar Row
-Padding(
-padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+TurnlyHeroHeader(
+bottomRadius: 26,
+padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
 child: Row(
 children: [
-GestureDetector(
-behavior: HitTestBehavior.opaque,
-onTap: _handleBack,
-child: Container(
-width: 38,
-height: 38,
-decoration: BoxDecoration(
-color: AppColors.surface,
-shape: BoxShape.circle,
-border: Border.all(color: AppColors.border),
-),
-child: const Icon(
-Icons.arrow_back_ios_new_rounded,
-size: 16,
-color: AppColors.textPrimary,
-),
-),
-),
-const SizedBox(width: 14),
-const Text(
-'Add doctor',
+TurnlyBackButton(dark: true, onTap: _handleBack),
+const SizedBox(width: 12),
+const Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Text(
+'Add Doctor',
 style: TextStyle(
-fontSize: 18,
+fontSize: 19,
 fontWeight: FontWeight.w800,
-color: AppColors.textPrimary,
+color: Colors.white,
 ),
+),
+Text(
+'Set OPD schedule & daily token limit',
+style: TextStyle(fontSize: 12, color: Colors.white70),
+),
+],
 ),
 ],
 ),
@@ -531,7 +523,6 @@ size: 26,
 ),
 ),
 ],
-),
 ),
 ),
 );

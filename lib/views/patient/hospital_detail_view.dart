@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../utils/app_colors.dart';
-import '../../viewmodels/patient_viewmodel.dart';
 import '../../utils/routes.dart';
+import '../../viewmodels/patient_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 class HospitalDetailView extends StatefulWidget {
   final int? hospitalId;
@@ -58,52 +60,98 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, size: 20, color: AppColors.textPrimary),
-          onPressed: () => Get.back(),
-        ),
-        title: const Text(
-          'Hospital details',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
       body: Obx(() {
         if (_patientVm.isLoadingDetails.value) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.adminPrimary),
+          return Column(
+            children: [
+              TurnlyHeroHeader(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+                child: Row(
+                  children: [
+                    TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                    const SizedBox(width: 14),
+                    const Text(
+                      'Hospital Details',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Expanded(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: TurnlyShimmerList(itemCount: 4, itemHeight: 98),
+                ),
+              ),
+            ],
           );
         }
+
         if (_patientVm.currentHospital.value == null) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _patientVm.errorMessage.value.isEmpty
-                        ? 'Hospital details are unavailable.'
-                        : _patientVm.errorMessage.value,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: _resolvedHospitalId > 0
-                        ? () => _patientVm.fetchHospitalDetails(_resolvedHospitalId)
-                        : () => Get.back(),
-                    child: Text(_resolvedHospitalId > 0 ? 'Try again' : 'Go back'),
-                  ),
-                ],
+          return Column(
+            children: [
+              TurnlyHeroHeader(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                child: Row(
+                  children: [
+                    TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                    const SizedBox(width: 14),
+                    const Text(
+                      'Hospital Details',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: TurnlyCard(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.local_hospital_outlined,
+                              size: 40, color: AppColors.textHint),
+                          const SizedBox(height: 12),
+                          Text(
+                            _patientVm.errorMessage.value.isEmpty
+                                ? 'Hospital details are unavailable.'
+                                : _patientVm.errorMessage.value,
+                            textAlign: TextAlign.center,
+                            style:
+                                const TextStyle(color: AppColors.textSecondary),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: _resolvedHospitalId > 0
+                                ? () => _patientVm
+                                    .fetchHospitalDetails(_resolvedHospitalId)
+                                : () => Get.back(),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: Text(_resolvedHospitalId > 0
+                                ? 'Try again'
+                                : 'Go back'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
         }
 
@@ -121,36 +169,75 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
 
         final depts = _patientVm.departments;
         final filteredDoctors = _patientVm.filteredDoctors;
-        // Observe selected doctor ID inside the body Obx so list highlight updates immediately
         final selectedDocId = _patientVm.selectedDoctor.value?['id'];
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Hospital Hero Header Card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: TurnlyHeroHeader(
+                bottomRadius: 28,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircleAvatar(
-                          radius: 26,
-                          backgroundColor: AppColors.adminPrimaryLight,
+                        TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                        const SizedBox(width: 12),
+                        const Expanded(
                           child: Text(
-                            initials,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.adminPrimaryDark,
+                            'Hospital Details',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.verified_rounded,
+                                  size: 13, color: Colors.white),
+                              SizedBox(width: 4),
+                              Text(
+                                'Verified',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Center(
+                            child: Text(
+                              initials,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.primaryDark,
+                              ),
                             ),
                           ),
                         ),
@@ -162,213 +249,236 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
                               Text(
                                 name,
                                 style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  const Icon(Icons.location_on_outlined, size: 14, color: AppColors.textSecondary),
+                                  Icon(Icons.location_on_outlined,
+                                      size: 14,
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85)),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
-                                      '$address, $city',
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      '$address${city.isNotEmpty ? ', $city' : ''}',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.88),
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.adminApprovedBg,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.verified_user_outlined, size: 12, color: AppColors.adminApprovedText),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Approved by Turnly',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.adminApprovedText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    const Divider(height: 1, color: AppColors.divider),
-                    const SizedBox(height: 14),
-
-                    // Quick Specs Badges
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildQuickSpec(Icons.access_time, timings, 'OPD timings'),
-                        _buildQuickSpec(Icons.people_outline, '$doctorsCount', 'Doctors'),
-                      ],
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _heroMetric(
+                                Icons.access_time_rounded, timings, 'OPD Hours'),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 28,
+                            color: Colors.white.withValues(alpha: 0.2),
+                          ),
+                          Expanded(
+                            child: _heroMetric(Icons.medical_services_outlined,
+                                '$doctorsCount Doctors', 'Available'),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-
-              // 2. Departments Horizontal Selector
-              const Text(
-                'Departments',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (depts.isEmpty)
-                const Text('No departments listed yet.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
-              else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: depts.map((d) {
-                      final isSelected = _patientVm.selectedDepartmentId.value == d['id'];
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(
-                            d['name'] ?? '',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isSelected ? AppColors.surface : AppColors.textSecondary,
-                            ),
-                          ),
-                          selected: isSelected,
-                          onSelected: (_) => _patientVm.selectDepartment(d['id']),
-                          selectedColor: AppColors.adminPrimary,
-                          backgroundColor: AppColors.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: isSelected ? AppColors.adminPrimary : AppColors.border,
-                            ),
-                          ),
-                          showCheckmark: false,
-                        ),
-                      );
-                    }).toList(),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  const Text(
+                    'Departments',
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                ),
-              const SizedBox(height: 24),
-
-              // 3. Doctors in Department List
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Doctors in ${_getCurrentDeptName()}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                  const SizedBox(height: 12),
+                  if (depts.isEmpty)
+                    const Text(
+                      'No departments listed yet.',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 13),
+                    )
+                  else
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: depts.map((d) {
+                          final isSelected =
+                              _patientVm.selectedDepartmentId.value == d['id'];
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () => _patientVm.selectDepartment(d['id']),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.surface,
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: isSelected
+                                      ? AppColors.primaryShadow
+                                      : AppColors.softShadow,
+                                ),
+                                child: Text(
+                                  d['name'] ?? '',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Doctors in ${_getCurrentDeptName()}',
+                          style: const TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: doctorsCount == 0
+                            ? null
+                            : () => Get.toNamed(
+                                  AppRoutes.doctorList,
+                                  arguments: {
+                                    'hospitalId': _resolvedHospitalId,
+                                    'hospital': hospital,
+                                  },
+                                ),
+                        child: const Text(
+                          'View all',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: doctorsCount == 0
-                        ? null
-                        : () => Get.toNamed(
-                              AppRoutes.doctorList,
-                              arguments: {
-                                'hospitalId': _resolvedHospitalId,
-                                'hospital': hospital,
-                              },
-                            ),
-                    child: const Text('View all'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              if (filteredDoctors.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'No available doctors in this department.',
-                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  const SizedBox(height: 10),
+                  if (filteredDoctors.isEmpty)
+                    const TurnlyCard(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: Text(
+                          'No available doctors in this department.',
+                          style: TextStyle(
+                              fontSize: 13.5, color: AppColors.textSecondary),
+                        ),
+                      ),
+                    )
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      itemCount: filteredDoctors.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final doc = filteredDoctors[index];
+                        return _buildDoctorCard(doc, selectedDocId);
+                      },
                     ),
-                  ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: filteredDoctors.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final doc = filteredDoctors[index];
-                    return _buildDoctorCard(doc, selectedDocId);
-                  },
-                ),
-            ],
-          ),
+                ]),
+              ),
+            ),
+          ],
         );
       }),
-
-      // Bottom Sticky Booking Button
       bottomNavigationBar: Obx(() {
         final doc = _patientVm.selectedDoctor.value;
         if (doc == null) return const SizedBox.shrink();
 
         return Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
           decoration: const BoxDecoration(
             color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.border)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: AppColors.navShadow,
           ),
           child: SafeArea(
+            top: false,
             child: SizedBox(
               width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () {
-                  Get.toNamed(
-                    AppRoutes.booking,
-                    arguments: {
-                      'doctor': doc,
-                      'hospital': _patientVm.currentHospital.value,
-                      'hospitalId': _resolvedHospitalId,
-                    },
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.adminPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              height: 52,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppColors.primaryShadow,
                 ),
-                child: Text(
-                  'Book with ${doc['name'] ?? 'Doctor'}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                child: ElevatedButton(
+                  onPressed: () {
+                    Get.toNamed(
+                      AppRoutes.booking,
+                      arguments: {
+                        'doctor': doc,
+                        'hospital': _patientVm.currentHospital.value,
+                        'hospitalId': _resolvedHospitalId,
+                      },
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: Text(
+                    'Book with ${doc['name'] ?? 'Doctor'}',
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -378,42 +488,61 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
     );
   }
 
-  String _getCurrentDeptName() {
-    final deptId = _patientVm.selectedDepartmentId.value;
-    final dept = _patientVm.departments.firstWhereOrNull((d) => d['id'] == deptId);
-    return dept != null ? dept['name'] : 'Department';
-  }
-
-  Widget _buildQuickSpec(IconData icon, String title, String subtitle) {
-    return Column(
+  Widget _heroMetric(IconData icon, String title, String subtitle) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: AppColors.adminPrimary),
-            const SizedBox(width: 4),
-            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-          ],
+        Icon(icon, size: 17, color: Colors.white),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: Colors.white.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 2),
-        Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
       ],
     );
+  }
+
+  String _getCurrentDeptName() {
+    final deptId = _patientVm.selectedDepartmentId.value;
+    final dept =
+        _patientVm.departments.firstWhereOrNull((d) => d['id'] == deptId);
+    return dept != null ? dept['name'] : 'Department';
   }
 
   Widget _buildDoctorCard(Map<String, dynamic> doc, dynamic selectedDocId) {
     final name = doc['name'] ?? 'Doctor';
     final spec = doc['specialization'] ?? 'Specialist';
     final exp = int.tryParse(doc['experience_years']?.toString() ?? '0') ?? 0;
-    
-    // Dynamic availability_hours from the database (set by hospital manager)
+
     final rawHours = doc['availability_hours']?.toString();
     final scheduleDays = doc['schedule_days'];
     final scheduleFrom = doc['schedule_from'];
     final scheduleTo = doc['schedule_to'];
 
     String hours = 'Mon - Sat · 09:00 - 17:00';
-    if (rawHours != null && rawHours.trim().isNotEmpty && rawHours != 'Schedule not set') {
+    if (rawHours != null &&
+        rawHours.trim().isNotEmpty &&
+        rawHours != 'Schedule not set') {
       hours = rawHours;
     } else if (scheduleFrom != null && scheduleTo != null) {
       final daysText = (scheduleDays is List && scheduleDays.isNotEmpty)
@@ -422,7 +551,6 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
       hours = '$daysText · $scheduleFrom - $scheduleTo';
     }
 
-    // Dynamic availability status from the database
     final isAvailable = doc['is_available'] != false;
     final isSelected = selectedDocId != null && selectedDocId == doc['id'];
 
@@ -431,144 +559,130 @@ class _HospitalDetailViewState extends State<HospitalDetailView> {
         ? '${docWords[0][0]}${docWords[1][0]}'.toUpperCase()
         : name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
 
-    return InkWell(
+    return TurnlyCard(
       onTap: () => _patientVm.selectDoctor(doc),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.adminPrimary : AppColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: isAvailable
-                  ? AppColors.adminPrimaryLight
-                  : AppColors.border,
+      padding: const EdgeInsets.all(15),
+      radius: 20,
+      borderColor: isSelected ? AppColors.primary : null,
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: isAvailable
+                  ? AppColors.primaryExtraLight
+                  : AppColors.subtleBorder,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Center(
               child: Text(
                 initials,
                 style: TextStyle(
-                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
                   color: isAvailable
-                      ? AppColors.adminPrimaryDark
+                      ? AppColors.primaryDark
                       : AppColors.textSecondary,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    exp > 0 ? '$spec · $exp yrs exp' : spec,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 4),
-                  // Dynamic schedule from database (set by hospital manager)
-                  Row(
-                    children: [
-                      const Icon(Icons.access_time, size: 11, color: AppColors.textHint),
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          hours,
-                          style: const TextStyle(fontSize: 11, color: AppColors.textHint),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Dynamic availability badge from database is_available field
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  exp > 0 ? '$spec · $exp yrs exp' : spec,
+                  style: const TextStyle(
+                      fontSize: 12.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time_rounded,
+                        size: 12, color: AppColors.skyBlue),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        hours,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.skyBlue,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TurnlyStatusPill(
+                label: isAvailable ? 'Available' : 'Off Duty',
+                bg: isAvailable
+                    ? AppColors.successBg
+                    : AppColors.subtleBorder,
+                textColor: isAvailable
+                    ? AppColors.successDark
+                    : AppColors.textSecondary,
+                showDot: isAvailable,
+              ),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: isAvailable
+                    ? () {
+                        _patientVm.selectDoctor(doc);
+                        Get.toNamed(
+                          AppRoutes.booking,
+                          arguments: {
+                            'doctor': doc,
+                            'hospital': _patientVm.currentHospital.value,
+                            'hospitalId': _resolvedHospitalId,
+                          },
+                        );
+                      }
+                    : null,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                   decoration: BoxDecoration(
-                    color: isAvailable
-                        ? AppColors.adminApprovedBg
-                        : const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(6),
+                    gradient: (isSelected || isAvailable)
+                        ? AppColors.primaryGradient
+                        : null,
+                    color: isAvailable ? null : AppColors.border,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    isAvailable ? 'Available' : 'Unavailable',
+                    'Book',
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
                       color: isAvailable
-                          ? AppColors.adminApprovedText
+                          ? Colors.white
                           : AppColors.textSecondary,
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
-                // Book button — tapping directly opens booking screen for this doctor
-                InkWell(
-                  onTap: isAvailable
-                      ? () {
-                          _patientVm.selectDoctor(doc);
-                          Get.toNamed(
-                            AppRoutes.booking,
-                            arguments: {
-                              'doctor': doc,
-                              'hospital': _patientVm.currentHospital.value,
-                              'hospitalId': _resolvedHospitalId,
-                            },
-                          );
-                        }
-                      : null,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.adminPrimary
-                          : (isAvailable ? AppColors.adminPrimaryLight : AppColors.border),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isAvailable
-                            ? AppColors.adminPrimary
-                            : AppColors.border,
-                      ),
-                    ),
-                    child: Text(
-                      'Book',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: isSelected
-                            ? Colors.white
-                            : (isAvailable
-                                ? AppColors.adminPrimaryDark
-                                : AppColors.textSecondary),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

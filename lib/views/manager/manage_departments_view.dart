@@ -5,6 +5,7 @@ import '../../models/department_model.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../viewmodels/manager_viewmodel.dart';
+import '../../widgets/mobile_ui.dart';
 
 // M10: Manage Departments Screen
 class ManageDepartmentsView extends StatefulWidget {
@@ -42,44 +43,36 @@ class _ManageDepartmentsViewState extends State<ManageDepartmentsView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: _navigateBack,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: const Icon(
-                        Icons.chevron_left_rounded,
-                        color: AppColors.textPrimary,
-                        size: 22,
+      body: Column(
+        children: [
+          TurnlyHeroHeader(
+            bottomRadius: 26,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+            child: Row(
+              children: [
+                TurnlyBackButton(dark: true, onTap: _navigateBack),
+                const SizedBox(width: 12),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Departments',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Departments',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                    Text(
+                      'Manage OPD departments & limits',
+                      style: TextStyle(fontSize: 12, color: Colors.white70),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: 14),
 
             // Search bar
             Padding(
@@ -134,20 +127,28 @@ class _ManageDepartmentsViewState extends State<ManageDepartmentsView> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: SizedBox(
                 width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _showAddDepartmentSheet,
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text(
-                    'Add department',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                height: 50,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: AppColors.primaryShadow,
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.tealPrimary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  child: ElevatedButton.icon(
+                    onPressed: _showAddDepartmentSheet,
+                    icon: const Icon(Icons.add_rounded, size: 20),
+                    label: const Text(
+                      'Add Department',
+                      style: TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                   ),
                 ),
@@ -155,37 +156,30 @@ class _ManageDepartmentsViewState extends State<ManageDepartmentsView> {
             ),
           ],
         ),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: TurnlyBottomNav(
         currentIndex: 2,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.tealPrimary,
-        unselectedItemColor: AppColors.textSecondary,
-        selectedFontSize: 11.5,
-        unselectedFontSize: 11.5,
         onTap: (index) {
           if (index == 0) Get.offNamed(AppRoutes.managerDashboard);
           if (index == 1) Get.offNamed(AppRoutes.queueControl);
           if (index == 3) Get.offNamed(AppRoutes.profile);
         },
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_outlined),
-            label: 'Queue',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.medical_services_outlined),
-            label: 'Doctors',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            label: 'Profile',
-          ),
+          TurnlyNavItem(
+              label: 'Dashboard',
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home_rounded),
+          TurnlyNavItem(
+              label: 'Queue',
+              icon: Icons.assignment_outlined,
+              activeIcon: Icons.assignment_rounded),
+          TurnlyNavItem(
+              label: 'Doctors',
+              icon: Icons.medical_services_outlined,
+              activeIcon: Icons.medical_services_rounded),
+          TurnlyNavItem(
+              label: 'Profile',
+              icon: Icons.person_outline_rounded,
+              activeIcon: Icons.person_rounded),
         ],
       ),
     );
