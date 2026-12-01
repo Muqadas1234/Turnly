@@ -1,608 +1,1076 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../models/department_model.dart';
-import '../../services/api_service.dart';
-import '../../services/manager_api.dart';
+import '../../models/doctor_model.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
+import '../../viewmodels/manager_viewmodel.dart';
+import '../../widgets/custom_button.dart';
+import '../../widgets/custom_text_field.dart';
 import '../../widgets/mobile_ui.dart';
 
+/// Step 5: Manager Doctors Screen.
+/// Supports adding multiple doctors in a clean 2-part form, missing-schedule warning badges,
+/// Available/On Leave toggle, Edit, Delete confirmation, and direct prompt to set schedule.
 class DoctorManagementView extends StatefulWidget {
-  const DoctorManagementView({super.key});
+  final bool embedded;
+  final VoidCallback? onGoToDepartments;
+  final void Function(DoctorModel doctor)? onOpenSchedule;
+
+  const DoctorManagementView({
+    super.key,
+    this.embedded = false,
+    this.onGoToDepartments,
+    this.onOpenSchedule,
+  });
 
   @override
-  State<DoctorManagementView> createState() => _AddDoctorViewState();
+  State<DoctorManagementView> createState() => _DoctorManagementViewState();
 }
 
-class _AddDoctorViewState extends State<DoctorManagementView> {
-final _formKey = GlobalKey<FormState>();
-final TextEditingController _nameController = TextEditingController();
-final TextEditingController _specializationController = TextEditingController();
-final TextEditingController _tokenLimitController = TextEditingController(text: '40');
+class _DoctorManagementViewState extends State<DoctorManagementView> {
+  final _searchC = TextEditingController();
+  ManagerViewModel get _vm => Get.find<ManagerViewModel>();
+  String _query = '';
+  int? _filterDeptId;
 
-List<DepartmentModel> _departments = [];
-String? _selectedDepartmentId;
-bool _loadingDepartments = true;
-bool _saving = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshAll());
+  }
 
-final List<String> _weekDays = [
-'Mon',
-'Tue',
-'Wed',
-'Thu',
-'Fri',
-'Sat',
-'Sun',
-];
-final Set<String> _selectedDays = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'};
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      _vm.loadDepartments(),
+      _vm.loadDoctors(),
+    ]);
+  }
 
-TimeOfDay _fromTime = const TimeOfDay(hour: 10, minute: 0);
-TimeOfDay _toTime = const TimeOfDay(hour: 14, minute: 0);
+  @override
+  void dispose() {
+    _searchC.dispose();
+    super.dispose();
+  }
 
-@override
-void initState() {
-super.initState();
-_loadDepartments();
-}
+  void _goBack() {
+    if (Navigator.canPop(context)) {
+      Navigator.of(context).pop();
+    } else {
+      Get.offAllNamed(AppRoutes.managerDashboard);
+    }
+  }
 
-/// Safely returns to the previous screen if one exists on the stack,
-/// or routes back to the Manager Dashboard if opened via Get.offNamed.
-void _handleBack() {
-if (Get.key.currentState?.canPop() ?? false) {
-Get.back(closeOverlays: true);
-} else {
-Get.offNamed(AppRoutes.managerDashboard);
-}
-}
+  void _goToDepartments() {
+    if (widget.onGoToDepartments != null) {
+      widget.onGoToDepartments!();
+    } else {
+      Get.toNamed(AppRoutes.manageDepartments);
+    }
+  }
 
-/// Loads this manager's real departments from the backend.
-Future<void> _loadDepartments() async {
-try {
-final res = await ApiService.getDepartments();
-final raw = res['departments'];
-if (res['success'] == true && raw is List) {
-final list = raw
-.whereType<Map>()
-.map((e) => DepartmentModel.fromMap(Map<String, dynamic>.from(e)))
-.where((d) => d.isActive)
-.toList();
-if (!mounted) return;
-setState(() {
-_departments = list;
-_selectedDepartmentId = list.isEmpty ? null : list.first.departmentId;
-});
-}
-} catch (_) {
-// leave list empty; the form explains it
-} finally {
-if (mounted) setState(() => _loadingDepartments = false);
-}
-}
+  void _openDoctorSchedule(DoctorModel doctor) {
+    if (widget.onOpenSchedule != null) {
+      widget.onOpenSchedule!(doctor);
+      return;
+    }
+    Get.snackbar(
+      'Doctor Schedule',
+      'Schedule screen for Dr. ${doctor.name} will open in Step 6.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: AppColors.primaryExtraLight,
+      colorText: AppColors.primaryDark,
+    );
+  }
 
-@override
-void dispose() {
-_nameController.dispose();
-_specializationController.dispose();
-_tokenLimitController.dispose();
-super.dispose();
-}
-
-String _formatTime(TimeOfDay time) {
-final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
-final minute = time.minute.toString().padLeft(2, '0');
-final period = time.period == DayPeriod.am ? 'AM' : 'PM';
-return '$hour:$minute $period';
-}
-
-Future<void> _pickTime({required bool isFrom}) async {
-final initial = isFrom ? _fromTime : _toTime;
-final picked = await showTimePicker(
-context: context,
-initialTime: initial,
-builder: (context, child) {
-return Theme(
-data: Theme.of(context).copyWith(
-colorScheme: const ColorScheme.light(
-primary: AppColors.tealPrimary,
-onPrimary: Colors.white,
-onSurface: AppColors.textPrimary,
-),
-),
-child: child!,
-);
-},
-);
-if (picked != null) {
-setState(() {
-if (isFrom) {
-_fromTime = picked;
-} else {
-_toTime = picked;
-}
-});
-}
-}
-
-/// Validates the form, then sends the new doctor to the backend (POST /api/doctors).
-Future<void> _handleSaveDoctor() async {
-if (_saving) return;
-
-if (_nameController.text.trim().isEmpty) {
-Get.snackbar(
-'Missing Field',
-'Please enter the doctor\'s full name',
-backgroundColor: Colors.red.shade50,
-colorText: Colors.red.shade700,
-);
-return;
-}
-
-if (_selectedDays.isEmpty) {
-Get.snackbar(
-'Missing Working Days',
-'Please select at least one working day',
-backgroundColor: Colors.red.shade50,
-colorText: Colors.red.shade700,
-);
-return;
-}
-
-final tokenLimit = int.tryParse(_tokenLimitController.text.trim());
-if (tokenLimit == null || tokenLimit <= 0 || tokenLimit > 500) {
-Get.snackbar(
-'Invalid token limit',
-'Enter a whole number between 1 and 500.',
-backgroundColor: Colors.red.shade50,
-colorText: Colors.red.shade800,
-);
-return;
-}
-
-final fromMinutes = _fromTime.hour * 60 + _fromTime.minute;
-final toMinutes = _toTime.hour * 60 + _toTime.minute;
-if (toMinutes <= fromMinutes) {
-Get.snackbar(
-'Invalid timing',
-'The end time must be after the start time.',
-backgroundColor: Colors.red.shade50,
-colorText: Colors.red.shade800,
-);
-return;
-}
-
-final departmentId = int.tryParse(_selectedDepartmentId ?? '');
-if (departmentId == null) {
-Get.snackbar(
-'No department',
-'Create a department first (Profile > Manage departments), then add the doctor.',
-backgroundColor: Colors.red.shade50,
-colorText: Colors.red.shade800,
-);
-return;
-}
-
-String hm(TimeOfDay t) =>
-'${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
-const order = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-setState(() => _saving = true);
-final res = await ManagerApi.createDoctor({
-'name': _nameController.text.trim(),
-'department_id': departmentId,
-if (_specializationController.text.trim().isNotEmpty)
-'specialization': _specializationController.text.trim(),
-'schedule_days': order.where(_selectedDays.contains).toList(),
-'schedule_from': hm(_fromTime),
-'schedule_to': hm(_toTime),
-'daily_token_limit': tokenLimit,
-});
-
-if (mounted) setState(() => _saving = false);
-
-if (res['success'] == true) {
-_handleBack();
-Get.snackbar(
-'Doctor added',
-res['message']?.toString() ?? 'Doctor added successfully',
-backgroundColor: Colors.green.shade50,
-colorText: Colors.green.shade900,
-);
-} else {
-Get.snackbar(
-'Doctor not saved',
-res['message']?.toString() ?? 'Please try again.',
-backgroundColor: Colors.red.shade50,
-colorText: Colors.red.shade800,
-duration: const Duration(seconds: 5),
-);
-}
-}
-
-@override
-Widget build(BuildContext context) {
-return PopScope(
-canPop: false,
-onPopInvokedWithResult: (didPop, _) {
-if (!didPop) {
-_handleBack();
-}
-},
-child: Scaffold(
-backgroundColor: AppColors.background,
-body: Column(
-children: [
-TurnlyHeroHeader(
-bottomRadius: 26,
-padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-child: Row(
-children: [
-TurnlyBackButton(dark: true, onTap: _handleBack),
-const SizedBox(width: 12),
-const Column(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-Text(
-'Add Doctor',
-style: TextStyle(
-fontSize: 19,
-fontWeight: FontWeight.w800,
-color: Colors.white,
-),
-),
-Text(
-'Set OPD schedule & daily token limit',
-style: TextStyle(fontSize: 12, color: Colors.white70),
-),
-],
-),
-],
-),
-),
-
-// Form Content
-Expanded(
-child: SingleChildScrollView(
-padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-child: Form(
-key: _formKey,
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-// 1. Doctor Photo Upload Row
-GestureDetector(
-onTap: () => Get.snackbar(
-'Photo upload unavailable',
-'Image upload is not connected in the supplied app services.',
-),
-child: Row(
-children: [
-Container(
-width: 64,
-height: 64,
-decoration: BoxDecoration(
-color: AppColors.tealLight,
-shape: BoxShape.circle,
-border: Border.all(
-color: AppColors.tealPrimary,
-width: 1.2,
-),
-),
-child: const Icon(
-Icons.add_rounded,
-color: AppColors.tealPrimary,
-size: 26,
-),
-),
-  const SizedBox(width: 16),
-  const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        'Doctor photo',
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
-        ),
-      ),
-      SizedBox(height: 3),
-      Text(
-        'Optional · JPG or PNG',
-        style: TextStyle(
-          fontSize: 12.5,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    ],
-  ),
-],
-),
-),
-  const SizedBox(height: 22),
-// 2. Full Name Field
-  _buildFieldLabel('Full name'),
-  const SizedBox(height: 8),
-  TextFormField(
-    controller: _nameController,
-    style: const TextStyle(
-      fontSize: 14.5,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ),
-    decoration: _buildInputDecoration(
-      hintText: 'Enter doctor name',
-      prefixIcon: Icons.person_outline_rounded,
-    ),
-  ),
-  const SizedBox(height: 18),
-// 3. Department Dropdown
-  _buildFieldLabel('Department'),
-  const SizedBox(height: 8),
-  DropdownButtonFormField(
-    initialValue: _selectedDepartmentId,
-    icon: const Icon(
-      Icons.keyboard_arrow_down_rounded,
-      color: AppColors.textSecondary,
-    ),
-    style: const TextStyle(
-      fontSize: 14.5,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ),
-    decoration: _buildInputDecoration(
-      hintText: 'Select department',
-      prefixIcon: Icons.layers_outlined,
-    ),
-    items: _departments.map((dept) {
-      return DropdownMenuItem(
-        value: dept.departmentId,
-        child: Text(dept.name),
-      );
-    }).toList(),
-    hint: Text(_loadingDepartments
-        ? 'Loading departments...'
-        : 'No departments yet'),
-    onChanged: (val) {
-      if (val != null) {
-        setState(() => _selectedDepartmentId = val);
-      }
-    },
-  ),
-  const SizedBox(height: 18),
-// 4. Specialization Field
-  _buildFieldLabel('Specialization'),
-  const SizedBox(height: 8),
-  TextFormField(
-    controller: _specializationController,
-    style: const TextStyle(
-      fontSize: 14.5,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ),
-    decoration: _buildInputDecoration(
-      hintText: 'e.g. Consultant Cardiologist',
-      prefixIcon: Icons.medical_services_outlined,
-    ),
-  ),
-  const SizedBox(height: 18),
-// 5. Working Days Multi-Select Pills
-  _buildFieldLabel('Working days'),
-  const SizedBox(height: 10),
-  Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: _weekDays.map((day) {
-      final isSelected = _selectedDays.contains(day);
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2.5),
-          child: GestureDetector(
-            onTap: () {
-              setState(() {
-                if (isSelected) {
-                  _selectedDays.remove(day);
-                } else {
-                  _selectedDays.add(day);
-                }
-              });
-            },
-            child: Container(
-              height: 38,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.tealPrimary
-                    : AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.tealPrimary
-                      : AppColors.border,
-                ),
-              ),
-              child: Text(
-                day,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected
-                      ? Colors.white
-                      : AppColors.textSecondary,
-                ),
-              ),
-            ),
+  Future<void> _openDoctorForm({DoctorModel? existing}) async {
+    if (_vm.departments.isEmpty) {
+      await _vm.loadDepartments();
+    }
+    if (!mounted) return;
+    if (_vm.departments.isEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('Add a Department First'),
+          content: const Text(
+            'Every doctor must belong to a department in your hospital. Add at least 1 department first.',
           ),
-        ),
-      );
-    }).toList(),
-  ),
-  const SizedBox(height: 18),
-// 6. From & To Time Pickers Row
-  Row(
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildFieldLabel('From'),
-            const SizedBox(height: 8),
-            _buildTimePickerBox(
-              timeText: _formatTime(_fromTime),
-              onTap: () => _pickTime(isFrom: true),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _goToDepartments();
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              child: const Text(
+                'Go to Departments',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
-      ),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildFieldLabel('To'),
-            const SizedBox(height: 8),
-            _buildTimePickerBox(
-              timeText: _formatTime(_toTime),
-              onTap: () => _pickTime(isFrom: false),
-            ),
-          ],
+      );
+      return;
+    }
+
+    final savedDoctor = await showModalBottomSheet<DoctorModel>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _DoctorFormSheet(vm: _vm, existing: existing),
+    );
+
+    if (savedDoctor != null && existing == null && mounted) {
+      await _askSetSchedulePrompt(savedDoctor);
+    }
+  }
+
+  Future<void> _askSetSchedulePrompt(DoctorModel doctor) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text("Set Dr. ${doctor.name}'s schedule now?"),
+        content: const Text(
+          'Patients can book tokens once this doctor has working days, timings, and fee configured.',
         ),
-      ),
-    ],
-  ),
-  const SizedBox(height: 18),
-// 7. Daily Token Limit Field
-  _buildFieldLabel('Daily token limit'),
-  const SizedBox(height: 8),
-  TextFormField(
-    controller: _tokenLimitController,
-    keyboardType: TextInputType.number,
-    style: const TextStyle(
-      fontSize: 14.5,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ),
-    decoration: _buildInputDecoration(
-      hintText: 'e.g. 40 tokens',
-      prefixIcon: Icons.confirmation_number_outlined,
-    ),
-  ),
-  const SizedBox(height: 28),
-// 8. Save Doctor Primary Button
-  SizedBox(
-    width: double.infinity,
-    child: ElevatedButton(
-      onPressed: _saving ? null : _handleSaveDoctor,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.tealPrimary,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      child: _saving
-          ? const SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: Colors.white,
-        ),
-      )
-          : const Text('Save doctor'),
-    ),
-  ),
-],
-),
-),
-),
-),
-],
-),
-),
-);
-}
-Widget _buildFieldLabel(String text) {
-  return Text(
-    text,
-    style: const TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textSecondary,
-    ),
-  );
-}
-InputDecoration _buildInputDecoration({
-  required String hintText,
-  required IconData prefixIcon,
-}) {
-  return InputDecoration(
-    hintText: hintText,
-    hintStyle: const TextStyle(
-      fontSize: 14,
-      color: AppColors.textSecondary,
-      fontWeight: FontWeight.w400,
-    ),
-    filled: true,
-    fillColor: AppColors.surface,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-    prefixIcon: Icon(
-      prefixIcon,
-      size: 20,
-      color: AppColors.textSecondary,
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: AppColors.border),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(
-        color: AppColors.tealPrimary,
-        width: 1.5,
-      ),
-    ),
-  );
-}
-Widget _buildTimePickerBox({
-  required String timeText,
-  required VoidCallback onTap,
-}) {
-  return InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(14),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.access_time_rounded,
-            size: 19,
-            color: AppColors.textSecondary,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'another'),
+            child: const Text('Add Another Doctor'),
           ),
-          const SizedBox(width: 10),
-          Text(
-            timeText,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'later'),
+            child: const Text('Later'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, 'schedule'),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text(
+              'Set Schedule Now',
+              style: TextStyle(color: Colors.white),
             ),
           ),
         ],
       ),
-    ),
-  );
-}
+    );
+    if (choice == 'schedule') {
+      _openDoctorSchedule(doctor);
+    } else if (choice == 'another' && mounted) {
+      await _openDoctorForm();
+    }
+  }
+
+  Future<void> _confirmDeleteDoctor(DoctorModel doc) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('Delete Dr. ${doc.name}?'),
+        content: const Text(
+          'Are you sure you want to remove this doctor? Active future tokens must be handled before deleting.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _vm.deleteDoctor(doc.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final body = Column(
+      children: [
+        TurnlyHeroHeader(
+          bottomRadius: 26,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Row(
+            children: [
+              if (!widget.embedded) ...[
+                TurnlyBackButton(dark: true, onTap: _goBack),
+                const SizedBox(width: 12),
+              ],
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Doctors',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Add & manage your hospital doctors',
+                      style: TextStyle(fontSize: 12.5, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _openDoctorForm(),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                label: const Text('Add Doctor'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.primaryDark,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: TextField(
+            controller: _searchC,
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            decoration: InputDecoration(
+              hintText: 'Search doctors by name or specialty...',
+              hintStyle: const TextStyle(color: AppColors.textHint, fontSize: 14),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.textSecondary,
+              ),
+              suffixIcon: _query.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () {
+                        _searchC.clear();
+                        setState(() => _query = '');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: AppColors.surface,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+        Obx(() {
+          if (_vm.departments.isEmpty) return const SizedBox.shrink();
+          return SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: const Text('All'),
+                    selected: _filterDeptId == null,
+                    selectedColor: AppColors.primaryExtraLight,
+                    onSelected: (_) => setState(() => _filterDeptId = null),
+                  ),
+                ),
+                ..._vm.departments.map((d) {
+                  final id = int.tryParse(d.departmentId);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(d.name),
+                      selected: _filterDeptId != null && _filterDeptId == id,
+                      selectedColor: AppColors.primaryExtraLight,
+                      onSelected: (_) => setState(
+                        () => _filterDeptId = _filterDeptId == id ? null : id,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Obx(() {
+            if (_vm.isPortalLoading.value && _vm.doctors.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: TurnlyShimmerList(itemCount: 4),
+              );
+            }
+            if (_vm.departments.isEmpty && _vm.doctors.isEmpty) {
+              return _buildNoDepartmentState();
+            }
+            final filtered = _vm.doctors.where((doc) {
+              if (_filterDeptId != null && doc.departmentId != _filterDeptId) {
+                return false;
+              }
+              if (_query.isEmpty) return true;
+              return doc.name.toLowerCase().contains(_query) ||
+                  doc.departmentName.toLowerCase().contains(_query) ||
+                  doc.specialization.toLowerCase().contains(_query);
+            }).toList();
+
+            if (filtered.isEmpty) {
+              return _buildNoDoctorsState();
+            }
+
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _refreshAll,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                itemCount: filtered.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                itemBuilder: (context, idx) {
+                  final doc = filtered[idx];
+                  return _DoctorCard(
+                    doctor: doc,
+                    onEdit: () => _openDoctorForm(existing: doc),
+                    onDelete: () => _confirmDeleteDoctor(doc),
+                    onToggleLeave: () => _vm.toggleDoctorLeave(doc),
+                    onSchedule: () => _openDoctorSchedule(doc),
+                  );
+                },
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+
+    if (widget.embedded) return body;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: body,
+    );
+  }
+
+  Widget _buildNoDepartmentState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: TurnlyCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircleAvatar(
+                radius: 30,
+                backgroundColor: AppColors.primaryExtraLight,
+                child: Icon(
+                  Icons.apartment_rounded,
+                  size: 30,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Add a Department First',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Add at least one hospital department before adding doctors.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              CustomButton(
+                label: 'Add a Department',
+                onPressed: _goToDepartments,
+                icon: Icons.add_rounded,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoDoctorsState() {
+    final hasFilter = _query.isNotEmpty || _filterDeptId != null;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: TurnlyCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircleAvatar(
+                radius: 30,
+                backgroundColor: AppColors.primaryExtraLight,
+                child: Icon(
+                  Icons.medical_services_rounded,
+                  size: 30,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                hasFilter ? 'No Matching Doctors' : 'No Doctors Added Yet',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hasFilter
+                    ? 'Try clearing filters or add a new doctor.'
+                    : 'Tap "+ Add Doctor" to add all doctors in your hospital.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              CustomButton(
+                label: '+ Add Doctor',
+                onPressed: () => _openDoctorForm(),
+                icon: Icons.person_add_alt_1_rounded,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
+class _DoctorCard extends StatelessWidget {
+  final DoctorModel doctor;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final VoidCallback onToggleLeave;
+  final VoidCallback onSchedule;
+
+  const _DoctorCard({
+    required this.doctor,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onToggleLeave,
+    required this.onSchedule,
+  });
+
+  Uint8List? _decodePhoto(String raw) {
+    if (raw.isEmpty) return null;
+    try {
+      final clean = raw.contains(',') ? raw.split(',').last : raw;
+      return base64Decode(clean);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photoBytes = _decodePhoto(doctor.photoBase64);
+    final missingSchedule = !doctor.hasSchedule;
+    final missingFee = doctor.fee <= 0;
+    final onLeave = doctor.isOnLeave;
+
+    return TurnlyCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: AppColors.primaryExtraLight,
+                backgroundImage:
+                    photoBytes != null ? MemoryImage(photoBytes) : null,
+                child: photoBytes == null
+                    ? Text(
+                        doctor.name.isNotEmpty
+                            ? doctor.name[0].toUpperCase()
+                            : 'D',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryDark,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      doctor.name.startsWith('Dr.')
+                          ? doctor.name
+                          : 'Dr. ${doctor.name}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (doctor.departmentName.isNotEmpty)
+                          doctor.departmentName,
+                        if (doctor.specialization.isNotEmpty)
+                          doctor.specialization,
+                      ].join(' • '),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        TurnlyStatusPill(
+                          label: doctor.fee > 0 ? 'Rs. ${doctor.fee}' : 'Fee missing',
+                          bg: doctor.fee > 0
+                              ? AppColors.primaryExtraLight
+                              : Colors.orange.shade50,
+                          textColor: doctor.fee > 0
+                              ? AppColors.primaryDark
+                              : Colors.orange.shade900,
+                        ),
+                        TurnlyStatusPill(
+                          label: onLeave ? 'On Leave' : 'Available',
+                          bg: onLeave
+                              ? Colors.orange.shade50
+                              : const Color(0xFFE7F7F0),
+                          textColor: onLeave
+                              ? Colors.orange.shade900
+                              : const Color(0xFF0E7A55),
+                          showDot: true,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (missingSchedule || missingFee) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: missingSchedule ? onSchedule : onEdit,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: Colors.amber.shade900,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        missingSchedule
+                            ? 'Schedule missing — patients cannot see Dr. ${doctor.name}. Tap to set schedule.'
+                            : 'Fee not set — tap Edit to add fee.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.amber.shade900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: onSchedule,
+                  icon: const Icon(Icons.schedule_rounded, size: 17),
+                  label: Text(
+                    doctor.hasSchedule ? 'Schedule' : 'Set Schedule',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onToggleLeave,
+                icon: Icon(
+                  onLeave
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.event_busy_rounded,
+                  size: 17,
+                  color: onLeave ? AppColors.primary : Colors.orange.shade800,
+                ),
+                label: Text(
+                  onLeave ? 'Set Available' : 'On Leave',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: onLeave ? AppColors.primary : Colors.orange.shade800,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Edit Doctor',
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+              ),
+              IconButton(
+                tooltip: 'Delete Doctor',
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DoctorFormSheet extends StatefulWidget {
+  final ManagerViewModel vm;
+  final DoctorModel? existing;
+
+  const _DoctorFormSheet({required this.vm, this.existing});
+
+  @override
+  State<_DoctorFormSheet> createState() => _DoctorFormSheetState();
+}
+
+class _DoctorFormSheetState extends State<_DoctorFormSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameC = TextEditingController();
+  final _specC = TextEditingController();
+  final _feeC = TextEditingController(text: '1000');
+  final _qualC = TextEditingController();
+  final _expC = TextEditingController();
+  final _pmdcC = TextEditingController();
+  final _aboutC = TextEditingController();
+
+  String _gender = 'Male';
+  int? _deptId;
+  bool _showOptional = false;
+  String? _photoBase64;
+  Uint8List? _photoBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.existing;
+    if (d != null) {
+      _nameC.text = d.name;
+      _specC.text = d.specialization;
+      _feeC.text = d.fee > 0 ? d.fee.toString() : '1000';
+      _qualC.text = d.qualification;
+      _expC.text = d.experienceYears?.toString() ?? '';
+      _pmdcC.text = d.pmdcNumber;
+      _aboutC.text = d.about;
+      _gender = ['Male', 'Female', 'Other'].contains(d.gender) ? d.gender : 'Male';
+      _deptId = d.departmentId;
+      _photoBase64 = d.photoBase64.isNotEmpty ? d.photoBase64 : null;
+      if (_photoBase64 != null) {
+        try {
+          final clean = _photoBase64!.contains(',')
+              ? _photoBase64!.split(',').last
+              : _photoBase64!;
+          _photoBytes = base64Decode(clean);
+        } catch (_) {}
+      }
+    } else if (widget.vm.departments.isNotEmpty) {
+      _deptId = int.tryParse(widget.vm.departments.first.departmentId);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameC.dispose();
+    _specC.dispose();
+    _feeC.dispose();
+    _qualC.dispose();
+    _expC.dispose();
+    _pmdcC.dispose();
+    _aboutC.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        dialogTitle: 'Select Doctor Photo',
+        type: FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (files.isEmpty) return;
+      final bytes = await files.first.readAsBytes();
+      if (bytes.length > 2 * 1024 * 1024) {
+        Get.snackbar(
+          'Image too large',
+          'Please pick an image smaller than 2 MB.',
+        );
+        return;
+      }
+      setState(() {
+        _photoBytes = bytes;
+        _photoBase64 = 'data:image/png;base64,${base64Encode(bytes)}';
+      });
+    } catch (_) {
+      Get.snackbar('Upload failed', 'Could not read selected photo.');
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_deptId == null) {
+      Get.snackbar('Department required', 'Select a department for this doctor.');
+      return;
+    }
+    final payload = <String, dynamic>{
+      'name': _nameC.text.trim(),
+      'gender': _gender,
+      'department_id': _deptId,
+      'specialization': _specC.text.trim(),
+      'fee': int.tryParse(_feeC.text.trim()) ?? 0,
+      'qualification': _qualC.text.trim(),
+      if (_expC.text.trim().isNotEmpty)
+        'experience_years': int.tryParse(_expC.text.trim()),
+      'pmdc_number': _pmdcC.text.trim(),
+      'about': _aboutC.text.trim(),
+      if (_photoBase64 != null) 'photo_base64': _photoBase64,
+    };
+
+    final DoctorModel? saved = widget.existing == null
+        ? await widget.vm.createDoctor(payload)
+        : await widget.vm.updateDoctor(widget.existing!.id, payload);
+
+    if (saved != null && mounted) {
+      Navigator.pop(context, saved);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxH = MediaQuery.of(context).size.height * 0.9;
+    return Container(
+      constraints: BoxConstraints(maxHeight: maxH),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD5DCE3),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 14, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.existing == null ? 'Add Doctor' : 'Edit Doctor',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _pickPhoto,
+                          child: CircleAvatar(
+                            radius: 30,
+                            backgroundColor: AppColors.primaryExtraLight,
+                            backgroundImage: _photoBytes != null
+                                ? MemoryImage(_photoBytes!)
+                                : null,
+                            child: _photoBytes == null
+                                ? const Icon(
+                                    Icons.add_a_photo_rounded,
+                                    color: AppColors.primary,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Part 1: Required Info',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                'Tap circle to upload doctor photo',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    CustomTextField(
+                      controller: _nameC,
+                      label: 'Doctor Name',
+                      hint: 'Dr. Ali Raza',
+                      prefixIcon: Icons.person_outline_rounded,
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Enter name' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Gender',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: ['Male', 'Female', 'Other'].map((g) {
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Center(child: Text(g)),
+                              selected: _gender == g,
+                              selectedColor: AppColors.primaryExtraLight,
+                              onSelected: (_) => setState(() => _gender = g),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Department (This Hospital)',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<int>(
+                      initialValue: _deptId,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFF3F6F9),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      items: widget.vm.departments.map((DepartmentModel d) {
+                        return DropdownMenuItem<int>(
+                          value: int.tryParse(d.departmentId) ?? 0,
+                          child: Text(d.name),
+                        );
+                      }).toList(),
+                      onChanged: (v) => setState(() => _deptId = v),
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      controller: _specC,
+                      label: 'Specialization',
+                      hint: 'e.g., Child Specialist',
+                      prefixIcon: Icons.medical_services_outlined,
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Enter specialization'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    CustomTextField(
+                      controller: _feeC,
+                      label: 'Consultation Fee (Rs)',
+                      hint: '1500',
+                      keyboardType: TextInputType.number,
+                      prefixIcon: Icons.payments_outlined,
+                      validator: (v) {
+                        final fee = int.tryParse((v ?? '').trim()) ?? 0;
+                        return fee <= 0 ? 'Fee must be greater than 0' : null;
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Patients see this fee before booking a token.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7FAFC),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          InkWell(
+                            onTap: () =>
+                                setState(() => _showOptional = !_showOptional),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Part 2: Optional Details (Qualification, PMDC)',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  _showOptional
+                                      ? Icons.expand_less_rounded
+                                      : Icons.expand_more_rounded,
+                                  color: AppColors.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_showOptional) ...[
+                            const SizedBox(height: 12),
+                            CustomTextField(
+                              controller: _qualC,
+                              label: 'Qualification',
+                              hint: 'MBBS, FCPS',
+                            ),
+                            const SizedBox(height: 10),
+                            CustomTextField(
+                              controller: _expC,
+                              label: 'Experience (Years)',
+                              hint: '10',
+                              keyboardType: TextInputType.number,
+                            ),
+                            const SizedBox(height: 10),
+                            CustomTextField(
+                              controller: _pmdcC,
+                              label: 'PMDC Number',
+                              hint: '54321-P',
+                            ),
+                            const SizedBox(height: 10),
+                            CustomTextField(
+                              controller: _aboutC,
+                              label: 'About Doctor',
+                              hint: 'Short experience summary',
+                              textInputAction: TextInputAction.done,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: Obx(
+                  () => CustomButton(
+                    label: widget.existing == null
+                        ? 'Save Doctor'
+                        : 'Save Changes',
+                    isLoading: widget.vm.isPortalLoading.value,
+                    onPressed: _save,
+                    icon: Icons.check_rounded,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

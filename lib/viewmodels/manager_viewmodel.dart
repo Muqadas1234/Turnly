@@ -113,11 +113,7 @@ class ManagerViewModel extends GetxController {
     final status = hosp.status.trim().toLowerCase();
     if (status == 'approved') {
       stopStatusPolling();
-      if (!hosp.setupCompleted) {
-        Get.offAllNamed(AppRoutes.setupWizard);
-      } else {
-        Get.offAllNamed(AppRoutes.managerDashboard);
-      }
+      Get.offAllNamed(AppRoutes.managerDashboard);
     } else if (status == 'rejected') {
       stopStatusPolling();
       isResubmitting.value = true;
