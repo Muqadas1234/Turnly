@@ -1039,7 +1039,9 @@ class _DoctorEditorContentState extends State<DoctorEditorContent> {
                       ),
                     ),
                     child: const Text(
-                      'Save & Add Another Doctor',
+                      'Save & Add Another',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

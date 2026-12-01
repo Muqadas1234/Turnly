@@ -305,16 +305,22 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                             ),
                     ),
                     const SizedBox(width: 12),
-                    OutlinedButton(
-                      onPressed: _pickLogo,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryDark,
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    Flexible(
+                      child: OutlinedButton(
+                        onPressed: _pickLogo,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryDark,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          _logoName ?? 'Upload logo',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      child: Text(_logoName ?? 'Upload logo'),
                     ),
                   ],
                 ),

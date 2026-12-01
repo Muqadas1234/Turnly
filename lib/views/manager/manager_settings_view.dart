@@ -77,9 +77,10 @@ class _ManagerSettingsViewState extends State<ManagerSettingsView> {
             borderRadius: BorderRadius.circular(18),
           ),
           title: const Text('Change Password'),
-          content: Form(
-            key: formKey,
-            child: Column(
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 CustomTextField(
@@ -107,6 +108,7 @@ class _ManagerSettingsViewState extends State<ManagerSettingsView> {
                       v != newC.text ? 'Passwords do not match' : null,
                 ),
               ],
+            ),
             ),
           ),
           actions: [

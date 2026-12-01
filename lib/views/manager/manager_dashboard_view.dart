@@ -134,7 +134,7 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
               ),
             ),
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: EdgeInsets.all(16),
                 child: TurnlyShimmerList(itemCount: 4),
               ),
@@ -277,7 +277,7 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
                     physics: const NeverScrollableScrollPhysics(),
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 1.85,
+                    childAspectRatio: 1.55,
                     children: [
                       _MetricTile(
                         title: 'Total Doctors',

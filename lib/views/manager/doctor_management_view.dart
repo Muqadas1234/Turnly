@@ -178,8 +178,10 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
                     Obx(
                       () => Text(
                         'Doctors (${_vm.doctors.length} added)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 21,
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
                         ),
@@ -238,7 +240,7 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
         Expanded(
           child: Obx(() {
             if (_vm.isPortalLoading.value && _vm.doctors.isEmpty) {
-              return const Padding(
+              return const SingleChildScrollView(
                 padding: EdgeInsets.all(16),
                 child: TurnlyShimmerList(itemCount: 4),
               );
@@ -476,43 +478,55 @@ class _DoctorListCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              OutlinedButton(
-                onPressed: onEdit,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      onPressed: onEdit,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.border),
+                        visualDensity: VisualDensity.compact,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(missingTiming ? 'Set timing' : 'Edit'),
+                    ),
+                    OutlinedButton(
+                      onPressed: onLeave,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.border),
+                        visualDensity: VisualDensity.compact,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text('Leave'),
+                    ),
+                  ],
                 ),
-                child: Text(missingTiming ? 'Set timing' : 'Edit'),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: onLeave,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: const Text('Leave'),
-              ),
-              const Spacer(),
               IconButton(
                 tooltip: onLeaveStatus ? 'Set Available' : 'Mark On Leave',
                 onPressed: onToggleStatus,
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   onLeaveStatus
                       ? Icons.check_circle_outline_rounded
                       : Icons.pause_circle_outline_rounded,
-                  color: onLeaveStatus ? AppColors.primary : Colors.orange.shade800,
+                  color: onLeaveStatus
+                      ? AppColors.primary
+                      : Colors.orange.shade800,
                 ),
               ),
               IconButton(
                 tooltip: 'Delete Doctor',
                 onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(
                   Icons.delete_outline_rounded,
                   color: AppColors.error,
