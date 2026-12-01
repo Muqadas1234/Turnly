@@ -26,7 +26,9 @@ class DoctorManagementView extends StatefulWidget {
 
 class _DoctorManagementViewState extends State<DoctorManagementView> {
   final _searchC = TextEditingController();
-  ManagerViewModel get _vm => Get.find<ManagerViewModel>();
+  ManagerViewModel get _vm => Get.isRegistered<ManagerViewModel>()
+      ? Get.find<ManagerViewModel>()
+      : Get.put(ManagerViewModel(), permanent: true);
   String _query = '';
 
   @override

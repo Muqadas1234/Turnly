@@ -25,7 +25,9 @@ class SetupFlowView extends StatefulWidget {
 }
 
 class _SetupFlowViewState extends State<SetupFlowView> {
-  final ManagerViewModel _vm = Get.find<ManagerViewModel>();
+  ManagerViewModel get _vm => Get.isRegistered<ManagerViewModel>()
+      ? Get.find<ManagerViewModel>()
+      : Get.put(ManagerViewModel(), permanent: true);
   int _step = 1; // 1 = Hospital Info, 2 = Doctors
   bool _showingDoctorsSummary = false;
   DoctorModel? _editingDoctor;
@@ -211,18 +213,19 @@ class _SetupFlowViewState extends State<SetupFlowView> {
                               color: Colors.white70,
                             ),
                           ),
-                          Obx(
-                            () => Text(
+                          Obx(() {
+                            final docCount = _vm.doctors.length;
+                            return Text(
                               _step == 2 && _showingDoctorsSummary
-                                  ? 'Doctors (${_vm.doctors.length} added)'
+                                  ? 'Doctors ($docCount added)'
                                   : title,
                               style: const TextStyle(
                                 fontSize: 21,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
                               ),
-                            ),
-                          ),
+                            );
+                          }),
                         ],
                       ),
                     ),
@@ -549,11 +552,13 @@ class _SetupFlowViewState extends State<SetupFlowView> {
   }
 
   Widget _buildStep2Doctors() {
-    return Obx(() {
-      if (_showingDoctorsSummary && _editingDoctor == null) {
+    if (_showingDoctorsSummary && _editingDoctor == null) {
+      return Obx(() {
+        final docs = _vm.doctors;
+        final isSaving = _vm.isPortalLoading.value;
         return Column(
           children: [
-            ..._vm.doctors.map((doc) {
+            ...docs.map((doc) {
               final scheduleSummary = doc.hasSchedule
                   ? '${doc.scheduleDays.join(', ')} · ${doc.dailyTokenLimit} tokens/day'
                   : 'Patients cannot see ${doc.gender == 'Female' ? 'her' : 'him'} until timing is set.';
@@ -680,29 +685,29 @@ class _SetupFlowViewState extends State<SetupFlowView> {
             const SizedBox(height: 22),
             CustomButton(
               label: 'Finish Setup',
-              isLoading: _vm.isPortalLoading.value,
+              isLoading: isSaving,
               onPressed: _finishSetup,
               icon: Icons.check_rounded,
             ),
           ],
         );
-      }
+      });
+    }
 
-      return DoctorEditorContent(
-        vm: _vm,
-        existing: _editingDoctor,
-        doctorIndexLabel: _vm.doctors.length + 1,
-        onSavedAndAddAnother: () {
-          setState(() => _editingDoctor = null);
-        },
-        onSavedAndDone: () {
-          setState(() {
-            _editingDoctor = null;
-            _showingDoctorsSummary = true;
-          });
-        },
-      );
-    });
+    return DoctorEditorContent(
+      vm: _vm,
+      existing: _editingDoctor,
+      doctorIndexLabel: _vm.doctors.length + 1,
+      onSavedAndAddAnother: () {
+        setState(() => _editingDoctor = null);
+      },
+      onSavedAndDone: () {
+        setState(() {
+          _editingDoctor = null;
+          _showingDoctorsSummary = true;
+        });
+      },
+    );
   }
 }
 

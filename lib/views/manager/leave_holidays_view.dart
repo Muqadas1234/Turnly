@@ -27,7 +27,9 @@ class LeaveHolidaysView extends StatefulWidget {
 }
 
 class _LeaveHolidaysViewState extends State<LeaveHolidaysView> {
-  final ManagerViewModel _vm = Get.find<ManagerViewModel>();
+  ManagerViewModel get _vm => Get.isRegistered<ManagerViewModel>()
+      ? Get.find<ManagerViewModel>()
+      : Get.put(ManagerViewModel(), permanent: true);
   final _reasonC = TextEditingController();
 
   DoctorModel? _selectedDoctor;
@@ -193,6 +195,11 @@ class _LeaveHolidaysViewState extends State<LeaveHolidaysView> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             child: Obx(() {
+              final docsCount = _vm.doctors.length;
+              final holidaysCount = _vm.hospitalHolidays.length;
+              final leavesCount = _vm.doctorLeaves.length;
+              final busy = _vm.isPortalLoading.value;
+              assert(docsCount >= 0 && holidaysCount >= 0 && leavesCount >= 0);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -324,7 +331,7 @@ class _LeaveHolidaysViewState extends State<LeaveHolidaysView> {
                     label: _hospitalHolidayMode
                         ? 'Save Hospital Holiday'
                         : 'Save Leave',
-                    isLoading: _vm.isPortalLoading.value,
+                    isLoading: busy,
                     onPressed: _saveDates,
                   ),
 

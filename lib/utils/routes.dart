@@ -30,6 +30,7 @@ import '../views/manager/setup_flow_view.dart';
 import '../views/manager/doctor_management_view.dart';
 import '../views/manager/doctor_schedule_view.dart';
 import '../views/manager/leave_holidays_view.dart';
+import '../views/manager/manager_settings_view.dart';
 import '../views/manager/queue_control_view.dart';
 import '../views/admin/admin_panel_view.dart';
 import '../views/admin/platform_stats_view.dart';
@@ -65,6 +66,7 @@ class AppRoutes {
   static const doctorManagement = '/doctor-management';
   static const doctorSchedule = '/doctor-schedule';
   static const leaveHolidays = '/leave-holidays';
+  static const managerSettings = '/manager-settings';
   static const queueControl = '/queue-control';
   static const adminPanel = '/admin-panel';
   static const platformStats = '/platform-stats';
@@ -102,6 +104,7 @@ class AppPages {
     GetPage(name: AppRoutes.doctorManagement, page: () => const DoctorManagementView()),
     GetPage(name: AppRoutes.doctorSchedule, page: () => const DoctorScheduleView()),
     GetPage(name: AppRoutes.leaveHolidays, page: () => const LeaveHolidaysView()),
+    GetPage(name: AppRoutes.managerSettings, page: () => const ManagerSettingsView()),
     GetPage(name: AppRoutes.queueControl, page: () => const QueueControlView()),
     GetPage(name: AppRoutes.adminPanel, page: () => const AdminPanelView()),
     GetPage(name: AppRoutes.platformStats, page: () => const PlatformStatsView()),
