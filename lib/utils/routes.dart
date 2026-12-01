@@ -27,6 +27,7 @@ import '../views/manager/manage_departments_view.dart';
 import '../views/manager/hospital_suspended_view.dart';
 import '../views/manager/manager_dashboard_view.dart';
 import '../views/manager/doctor_management_view.dart';
+import '../views/manager/doctor_schedule_view.dart';
 import '../views/manager/queue_control_view.dart';
 import '../views/admin/admin_panel_view.dart';
 import '../views/admin/platform_stats_view.dart';
@@ -59,6 +60,7 @@ class AppRoutes {
   static const hospitalSuspended = '/hospital-suspended';
   static const managerDashboard = '/manager-dashboard';
   static const doctorManagement = '/doctor-management';
+  static const doctorSchedule = '/doctor-schedule';
   static const queueControl = '/queue-control';
   static const adminPanel = '/admin-panel';
   static const platformStats = '/platform-stats';
@@ -93,6 +95,7 @@ class AppPages {
     GetPage(name: AppRoutes.hospitalSuspended, page: () => const HospitalSuspendedView()),
     GetPage(name: AppRoutes.managerDashboard, page: () => const ManagerDashboardView()),
     GetPage(name: AppRoutes.doctorManagement, page: () => const DoctorManagementView()),
+    GetPage(name: AppRoutes.doctorSchedule, page: () => const DoctorScheduleView()),
     GetPage(name: AppRoutes.queueControl, page: () => const QueueControlView()),
     GetPage(name: AppRoutes.adminPanel, page: () => const AdminPanelView()),
     GetPage(name: AppRoutes.platformStats, page: () => const PlatformStatsView()),

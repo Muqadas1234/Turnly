@@ -79,13 +79,9 @@ class _DoctorManagementViewState extends State<DoctorManagementView> {
       widget.onOpenSchedule!(doctor);
       return;
     }
-    Get.snackbar(
-      'Doctor Schedule',
-      'Schedule screen for Dr. ${doctor.name} will open in Step 6.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.primaryExtraLight,
-      colorText: AppColors.primaryDark,
-    );
+    Get.toNamed(AppRoutes.doctorSchedule, arguments: doctor)?.then((_) {
+      _vm.loadDoctors();
+    });
   }
 
   Future<void> _openDoctorForm({DoctorModel? existing}) async {
