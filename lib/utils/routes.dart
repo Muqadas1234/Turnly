@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import '../views/auth/splash_view.dart';
+import '../views/auth/onboarding_view.dart';
 import '../views/auth/role_selection_view.dart';
 import '../views/auth/login_view.dart';
 import '../views/auth/signup_view.dart';
@@ -32,6 +33,7 @@ import '../views/admin/platform_stats_view.dart';
 
 class AppRoutes {
   static const splash = '/splash';
+  static const onboarding = '/onboarding';
   static const roleSelection = '/role-selection';
   static const login = '/login';
   static const signup = '/signup';
@@ -65,6 +67,7 @@ class AppRoutes {
 class AppPages {
   static final routes = <GetPage>[
     GetPage(name: AppRoutes.splash, page: () => const SplashView()),
+    GetPage(name: AppRoutes.onboarding, page: () => const OnboardingView()),
     GetPage(name: AppRoutes.roleSelection, page: () => const RoleSelectionView()),
     GetPage(name: AppRoutes.login, page: () => const LoginView()),
     GetPage(name: AppRoutes.signup, page: () => const SignupView()),

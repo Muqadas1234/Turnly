@@ -76,128 +76,147 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
     final authVm = Get.find<AuthViewModel>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          TurnlyHeroHeader(
-            bottomRadius: 30,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TurnlyBackButton(dark: true, onTap: () => Get.back()),
-                const SizedBox(height: 20),
-                const Text(
-                  'Set new password',
-                  style: TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Enter the 6-digit code sent to $_email and choose a new password.',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: Colors.white.withValues(alpha: 0.88),
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-              child: Form(
-                key: _formKey,
-                child: TurnlyCard(
-                  padding: const EdgeInsets.all(20),
-                  radius: 24,
-                  child: Column(
-                    children: [
-                      CustomTextField(
-                        label: 'Verification Code',
-                        hint: '6-digit code',
-                        controller: _codeC,
-                        keyboardType: TextInputType.number,
-                        prefixIcon: Icons.pin_outlined,
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return 'Enter the 6-digit code';
-                          }
-                          if (val.trim().length != 6) {
-                            return 'Code must be 6 digits';
-                          }
-                          return null;
-                        },
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+        child: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TurnlyBackButton(dark: true, onTap: () => Get.back()),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Set new password',
+                      style: TextStyle(
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.4,
                       ),
-                      const SizedBox(height: 16),
-                      CustomTextField(
-                        label: 'New Password',
-                        hint: 'At least 6 characters',
-                        controller: _passwordC,
-                        obscureText: _obscurePass,
-                        prefixIcon: Icons.lock_outline_rounded,
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePass
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            color: AppColors.textHint,
-                          ),
-                          onPressed: () =>
-                              setState(() => _obscurePass = !_obscurePass),
-                        ),
-                        validator: (val) {
-                          if (val == null || val.isEmpty) {
-                            return 'Enter new password';
-                          }
-                          if (val.length < 6) {
-                            return 'Password must be at least 6 characters';
-                          }
-                          return null;
-                        },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Enter the 6-digit code sent to $_email and choose a new password.',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: Colors.white.withValues(alpha: 0.88),
+                        height: 1.45,
                       ),
-                      const SizedBox(height: 16),
-                      CustomTextField(
-                        label: 'Confirm Password',
-                        hint: 'Re-enter password',
-                        controller: _confirmPasswordC,
-                        obscureText: _obscureConfirm,
-                        prefixIcon: Icons.lock_outline_rounded,
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscureConfirm
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            color: AppColors.textHint,
-                          ),
-                          onPressed: () => setState(
-                              () => _obscureConfirm = !_obscureConfirm),
-                        ),
-                        validator: (val) {
-                          if (val != _passwordC.text) {
-                            return 'Passwords do not match';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 22),
-                      Obx(() => CustomButton(
-                            label: 'Reset Password',
-                            isLoading: authVm.isLoading.value,
-                            onPressed: _submit,
-                          )),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(32)),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight - 52),
+                        child: IntrinsicHeight(
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              children: [
+                                CustomTextField(
+                                  label: 'Verification Code',
+                                  hint: '6-digit code',
+                                  controller: _codeC,
+                                  keyboardType: TextInputType.number,
+                                  prefixIcon: Icons.pin_outlined,
+                                  validator: (val) {
+                                    if (val == null || val.trim().isEmpty) {
+                                      return 'Enter the 6-digit code';
+                                    }
+                                    if (val.trim().length != 6) {
+                                      return 'Code must be 6 digits';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+                                CustomTextField(
+                                  label: 'New Password',
+                                  hint: 'At least 6 characters',
+                                  controller: _passwordC,
+                                  obscureText: _obscurePass,
+                                  prefixIcon: Icons.lock_outline_rounded,
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscurePass
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: AppColors.textHint,
+                                    ),
+                                    onPressed: () => setState(
+                                        () => _obscurePass = !_obscurePass),
+                                  ),
+                                  validator: (val) {
+                                    if (val == null || val.isEmpty) {
+                                      return 'Enter new password';
+                                    }
+                                    if (val.length < 6) {
+                                      return 'Password must be at least 6 characters';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+                                CustomTextField(
+                                  label: 'Confirm Password',
+                                  hint: 'Re-enter password',
+                                  controller: _confirmPasswordC,
+                                  obscureText: _obscureConfirm,
+                                  prefixIcon: Icons.lock_outline_rounded,
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscureConfirm
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: AppColors.textHint,
+                                    ),
+                                    onPressed: () => setState(() =>
+                                        _obscureConfirm = !_obscureConfirm),
+                                  ),
+                                  validator: (val) {
+                                    if (val != _passwordC.text) {
+                                      return 'Passwords do not match';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const Spacer(),
+                                const SizedBox(height: 24),
+                                Obx(() => CustomButton(
+                                      label: 'Reset Password',
+                                      isLoading: authVm.isLoading.value,
+                                      onPressed: _submit,
+                                    )),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

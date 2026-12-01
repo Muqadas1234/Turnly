@@ -4,8 +4,9 @@ import 'package:get/get.dart';
 import '../../utils/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/manager_viewmodel.dart';
+import '../../widgets/custom_button.dart';
+import '../../widgets/mobile_ui.dart';
 
-// M11: Hospital Suspended Screen
 class HospitalSuspendedView extends StatelessWidget {
   const HospitalSuspendedView({super.key});
 
@@ -16,150 +17,132 @@ class HospitalSuspendedView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-          child: Obx(() {
-            final hospital = vm.currentHospital.value;
-            final hospitalName = (hospital != null && hospital.name.isNotEmpty)
-                ? hospital.name
-                : 'City General Hospital';
+      body: Obx(() {
+        final hospital = vm.currentHospital.value;
+        final hospitalName = (hospital != null && hospital.name.isNotEmpty)
+            ? hospital.name
+            : 'City General Hospital';
 
-            return Column(
-              children: [
-                const Spacer(flex: 2),
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    color: AppColors.suspendedBg,
-                    shape: BoxShape.circle,
+        return Column(
+          children: [
+            TurnlyHeroHeader(
+              bottomRadius: 28,
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                children: [
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.block_rounded,
+                      color: Colors.white,
+                      size: 36,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.block_rounded,
-                    color: AppColors.suspendedText,
-                    size: 34,
+                  const SizedBox(height: 14),
+                  const TurnlyStatusPill(
+                    label: 'Status: Suspended',
+                    bg: AppColors.suspendedBg,
+                    textColor: AppColors.suspendedText,
                   ),
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.suspendedBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Status: Suspended',
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Hospital Suspended',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.suspendedText,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Hospital suspended',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                  const SizedBox(height: 6),
+                  Text(
+                    'The Turnly admin team has temporarily suspended $hospitalName.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: Colors.white.withValues(alpha: 0.88),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'The Turnly admin team has temporarily suspended $hospitalName. Contact support to resolve this.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    height: 1.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.suspendedBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.suspendedBorder),
-                  ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'What this means',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.suspendedText,
+                ],
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight - 40),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          children: [
+                            const TurnlyCard(
+                              color: AppColors.suspendedBg,
+                              borderColor: AppColors.suspendedBorder,
+                              padding: EdgeInsets.all(18),
+                              radius: 20,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'What this means',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.suspendedText,
+                                    ),
+                                  ),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'Your hospital is hidden from patients and queues are paused. Existing tokens are preserved until the suspension is lifted.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1.45,
+                                      color: AppColors.suspendedText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            const SizedBox(height: 20),
+                            CustomButton(
+                              label: 'Contact Support',
+                              icon: Icons.headset_mic_outlined,
+                              onPressed: () {
+                                Get.snackbar(
+                                  'Turnly Support',
+                                  'Contact support at support@turnly.pk',
+                                  backgroundColor: AppColors.infoBg,
+                                  colorText: AppColors.infoText,
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            CustomButton(
+                              label: 'Log out',
+                              backgroundColor: AppColors.surface,
+                              textColor: AppColors.textPrimary,
+                              onPressed: authVm.logout,
+                            ),
+                          ],
                         ),
                       ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Your hospital is hidden from patients and queues are paused. Existing tokens are kept so patients are not lost.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: AppColors.suspendedText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(flex: 3),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Get.snackbar(
-                        'Turnly Support',
-                        'Contact support at support@turnly.pk',
-                        backgroundColor: AppColors.infoBg,
-                        colorText: AppColors.infoText,
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.tealPrimary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                     ),
-                    child: const Text(
-                      'Contact support',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: OutlinedButton(
-                    onPressed: authVm.logout,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'Log out',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ),
-      ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      }),
     );
   }
 }

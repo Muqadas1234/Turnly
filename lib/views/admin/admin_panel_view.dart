@@ -1061,32 +1061,190 @@ class AdminPanelView extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: () => authVm.logout(),
-                    icon: const Icon(Icons.logout_rounded, size: 20),
-                    label: const Text(
-                      'Log out',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.errorBg,
-                      foregroundColor: AppColors.error,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                Obx(() {
+                  final adminVm = Get.find<AdminViewModel>();
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: TurnlyCard(
+                          onTap: () {
+                            adminVm.selectedTab.value = 0;
+                            adminVm.setFilter('pending');
+                          },
+                          padding: const EdgeInsets.all(16),
+                          radius: 18,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.pending_actions_rounded,
+                                  color: AppColors.adminPendingText, size: 22),
+                              const SizedBox(height: 10),
+                              Text(
+                                '${adminVm.pendingCount.value}',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const Text(
+                                'Pending review',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TurnlyCard(
+                          onTap: () {
+                            adminVm.selectedTab.value = 0;
+                            adminVm.setFilter('approved');
+                          },
+                          padding: const EdgeInsets.all(16),
+                          radius: 18,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.verified_rounded,
+                                  color: AppColors.adminApprovedText, size: 22),
+                              const SizedBox(height: 10),
+                              Text(
+                                '${adminVm.approvedCount.value}',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const Text(
+                                'Approved hospitals',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+                const SizedBox(height: 16),
+                TurnlyCard(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  radius: 20,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryExtraLight,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(Icons.verified_user_outlined,
+                              color: AppColors.primary, size: 20),
+                        ),
+                        title: const Text('Review Registrations',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 14.5)),
+                        trailing: const Icon(Icons.chevron_right_rounded,
+                            color: AppColors.textHint),
+                        onTap: () {
+                          final adminVm = Get.find<AdminViewModel>();
+                          adminVm.selectedTab.value = 0;
+                          adminVm.fetchHospitals();
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppColors.skyBlueBg,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(Icons.bar_chart_rounded,
+                              color: AppColors.skyBlue, size: 20),
+                        ),
+                        title: const Text('Platform Analytics',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 14.5)),
+                        trailing: const Icon(Icons.chevron_right_rounded,
+                            color: AppColors.textHint),
+                        onTap: () {
+                          final adminVm = Get.find<AdminViewModel>();
+                          adminVm.selectedTab.value = 1;
+                          adminVm.fetchStats();
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppColors.indigoBg,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(Icons.manage_accounts_outlined,
+                              color: AppColors.indigo, size: 20),
+                        ),
+                        title: const Text('Hospital Managers',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 14.5)),
+                        trailing: const Icon(Icons.chevron_right_rounded,
+                            color: AppColors.textHint),
+                        onTap: () {
+                          final adminVm = Get.find<AdminViewModel>();
+                          adminVm.selectedTab.value = 2;
+                          adminVm.fetchManagers();
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
+                TurnlyCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  radius: 18,
+                  child: ListTile(
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.errorBg,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.logout_rounded,
+                          color: AppColors.error, size: 20),
+                    ),
+                    title: const Text(
+                      'Log out',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: AppColors.error,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded,
+                        color: AppColors.textHint),
+                    onTap: () => authVm.logout(),
+                  ),
+                ),
               ],
             ),
           ),

@@ -252,7 +252,7 @@ class AuthViewModel extends GetxController {
   Future<void> checkAuth() async {
     final token = await ApiService.getToken();
     if (token == null) {
-      Get.offAllNamed(AppRoutes.roleSelection);
+      Get.offAllNamed(AppRoutes.onboarding);
       return;
     }
 
@@ -265,11 +265,11 @@ class AuthViewModel extends GetxController {
         unawaited(startPush());
       } else {
         await ApiService.clearAll();
-        Get.offAllNamed(AppRoutes.roleSelection);
+        Get.offAllNamed(AppRoutes.onboarding);
       }
     } catch (_) {
       await ApiService.clearAll();
-      Get.offAllNamed(AppRoutes.roleSelection);
+      Get.offAllNamed(AppRoutes.onboarding);
     }
   }
 
