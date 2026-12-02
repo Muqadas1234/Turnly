@@ -423,9 +423,9 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                         );
                       }),
                       TextButton(
-                        onPressed: () => _patientVm.refreshCatalog(),
+                        onPressed: () => _openFilteredHospitals(),
                         child: const Text(
-                          'Refresh',
+                          'See all',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -467,13 +467,49 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                         ),
                       );
                     }
-                    return ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: EdgeInsets.zero,
-                      itemCount: list.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (_, idx) => _buildHospitalCard(list[idx]),
+                    final preview = list.take(4).toList();
+                    return Column(
+                      children: [
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: EdgeInsets.zero,
+                          itemCount: preview.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (_, idx) =>
+                              _buildHospitalCard(preview[idx]),
+                        ),
+                        if (list.length > 4) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openFilteredHospitals(),
+                              icon: const Icon(
+                                Icons.local_hospital_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'See all ${list.length} hospitals',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primaryDark,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     );
                   }),
                 ]),
