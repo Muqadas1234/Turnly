@@ -32,16 +32,16 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _pollTimer;
 
-  static const List<(String, String, IconData)> _quickDepartments = [
-    ('Cardiology', 'Cardiology', Icons.favorite_outline_rounded),
-    ('Eye', 'Ophthalmology', Icons.visibility_outlined),
-    ('ENT', 'ENT', Icons.hearing_rounded),
-    ('Pediatrics', 'Pediatrics', Icons.child_care_rounded),
-    ('Dental', 'Dental', Icons.mood_rounded),
-    ('Gynecology', 'Gynecology', Icons.pregnant_woman_rounded),
-    ('Skin', 'Dermatology', Icons.face_retouching_natural_rounded),
-    ('Orthopedics', 'Orthopedics', Icons.accessibility_new_rounded),
-    ('More', '', Icons.grid_view_rounded),
+  static const List<(String, String, IconData, Color, Color)> _quickDepartments = [
+    ('Cardiology', 'Cardiology', Icons.favorite_outline_rounded, Color(0xFFE53935), Color(0xFFFFEBEE)),
+    ('Eye', 'Ophthalmology', Icons.visibility_outlined, Color(0xFF0288D1), Color(0xFFE1F5FE)),
+    ('ENT', 'ENT', Icons.hearing_rounded, Color(0xFF8E24AA), Color(0xFFF3E5F5)),
+    ('Pediatrics', 'Pediatrics', Icons.child_care_rounded, Color(0xFFFB8C00), Color(0xFFFFF3E0)),
+    ('Dental', 'Dental', Icons.mood_rounded, Color(0xFF00897B), Color(0xFFE0F2F1)),
+    ('Gynecology', 'Gynecology', Icons.pregnant_woman_rounded, Color(0xFFD81B60), Color(0xFFFCE4EC)),
+    ('Skin', 'Dermatology', Icons.face_retouching_natural_rounded, Color(0xFF5E35B1), Color(0xFFEDE7F6)),
+    ('Orthopedics', 'Orthopedics', Icons.accessibility_new_rounded, Color(0xFF2E7D32), Color(0xFFE8F5E9)),
+    ('More', '', Icons.grid_view_rounded, AppColors.primaryDark, AppColors.primaryExtraLight),
   ];
 
   static const List<(String, IconData)> _moreDepartments = [
@@ -302,6 +302,42 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                     );
                   }),
 
+                  // Quick Mobile Shortcuts Row
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _quickActionPill(
+                          icon: Icons.confirmation_number_outlined,
+                          label: 'My Tokens',
+                          color: AppColors.primary,
+                          bg: AppColors.primaryExtraLight,
+                          onTap: () => Get.toNamed(AppRoutes.myTokens),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _quickActionPill(
+                          icon: Icons.auto_awesome_outlined,
+                          label: 'OPD Guide',
+                          color: AppColors.indigo,
+                          bg: AppColors.indigoBg,
+                          onTap: () => Get.toNamed(AppRoutes.aiGuide),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _quickActionPill(
+                          icon: Icons.notifications_active_outlined,
+                          label: 'Alerts',
+                          color: AppColors.skyBlue,
+                          bg: AppColors.skyBlueBg,
+                          onTap: () => Get.toNamed(AppRoutes.alerts),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
                   // Choose a department header + See all
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -341,7 +377,10 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                     itemBuilder: (_, idx) {
                       final item = _quickDepartments[idx];
                       return TurnlyCard(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
                         radius: 16,
                         onTap: item.$2.isEmpty
                             ? _showMoreDepartmentsSheet
@@ -350,7 +389,15 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(item.$3, color: AppColors.primary, size: 22),
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: item.$5,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(item.$3, color: item.$4, size: 20),
+                            ),
                             const SizedBox(height: 6),
                             Text(
                               item.$1,
@@ -358,7 +405,7 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
@@ -379,21 +426,22 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                     return SizedBox(
                       width: double.infinity,
                       height: 48,
-                      child: OutlinedButton(
+                      child: ElevatedButton.icon(
                         onPressed: () => _openFilteredHospitals(),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primaryDark,
-                          backgroundColor: AppColors.surface,
-                          side: const BorderSide(color: AppColors.primary),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: Text(
+                        icon: const Icon(Icons.explore_outlined, size: 19),
+                        label: Text(
                           label,
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryExtraLight,
+                          foregroundColor: AppColors.primaryDark,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                       ),
@@ -517,6 +565,47 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _quickActionPill({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color bg,
+    required VoidCallback onTap,
+  }) {
+    return TurnlyCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      radius: 16,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
