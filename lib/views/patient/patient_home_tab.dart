@@ -686,6 +686,7 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
     final name = (hospital['name'] ?? 'Hospital').toString();
     final city = (hospital['city'] ?? '').toString();
     final address = (hospital['address'] ?? city).toString();
+    final timings = (hospital['opd_timings'] ?? '').toString();
     final doctorsCount = int.tryParse(
           (hospital['doctor_count'] ?? hospital['doctors_count'] ?? 0)
               .toString(),
@@ -694,6 +695,11 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
     final minFee = int.tryParse((hospital['min_fee'] ?? 0).toString()) ?? 0;
     final bookingEnabled = hospital['booking_enabled'] != false;
     final hospitalId = int.tryParse(hospital['id']?.toString() ?? '0') ?? 0;
+
+    final words = name.trim().split(RegExp(r'\s+'));
+    final initials = words.length >= 2
+        ? '${words[0][0]}${words[1][0]}'.toUpperCase()
+        : name.substring(0, name.length >= 2 ? 2 : name.length).toUpperCase();
 
     return TurnlyCard(
       onTap: () {
@@ -704,68 +710,126 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
           ),
         );
       },
-      padding: const EdgeInsets.all(16),
-      radius: 18,
-      child: Column(
+      padding: const EdgeInsets.all(15),
+      radius: 20,
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFE6F7F5), Color(0xFFCCF0EC)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Center(
+              child: Text(
+                initials,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryDark,
                 ),
               ),
-              const SizedBox(width: 8),
-              TurnlyStatusPill(
-                label: bookingEnabled ? 'Open today' : 'Paused',
-                bg: bookingEnabled
-                    ? const Color(0xFFE7F7F0)
-                    : Colors.amber.shade50,
-                textColor: bookingEnabled
-                    ? const Color(0xFF0E7A55)
-                    : Colors.amber.shade900,
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            [address, city].where((s) => s.isNotEmpty).join(', '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  [
-                    '$doctorsCount doctor${doctorsCount == 1 ? '' : 's'}',
-                    if (minFee > 0) 'Fee from Rs. $minFee',
-                  ].join(' · '),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDark,
-                  ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TurnlyStatusPill(
+                      label: bookingEnabled ? 'Open' : 'Paused',
+                      bg: bookingEnabled
+                          ? AppColors.successBg
+                          : AppColors.warningBg,
+                      textColor: bookingEnabled
+                          ? AppColors.successDark
+                          : AppColors.warning,
+                      showDot: true,
+                    ),
+                  ],
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.primary,
-              ),
-            ],
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 13.5,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        [address, city].where((s) => s.isNotEmpty).join(', '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (doctorsCount > 0)
+                      TurnlyStatusPill(
+                        label: '$doctorsCount Doctor${doctorsCount == 1 ? '' : 's'}',
+                        bg: AppColors.indigoBg,
+                        textColor: AppColors.indigo,
+                      ),
+                    if (minFee > 0)
+                      TurnlyStatusPill(
+                        label: 'From Rs. $minFee',
+                        bg: AppColors.primaryExtraLight,
+                        textColor: AppColors.primaryDark,
+                      ),
+                    if (timings.isNotEmpty)
+                      TurnlyStatusPill(
+                        label: timings,
+                        bg: AppColors.skyBlueBg,
+                        textColor: AppColors.skyBlue,
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
