@@ -12,6 +12,7 @@ import '../../widgets/mobile_ui.dart';
 import 'doctor_management_view.dart';
 import 'leave_holidays_view.dart';
 import 'manager_settings_view.dart';
+import 'queue_control_view.dart';
 
 /// Step 8: Redesigned Manager Portal Dashboard & 5-Tab Bottom Navigation Shell.
 /// Tabs: Home | Doctors | Leave | Queue | Settings
@@ -64,7 +65,7 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
           _buildHomeTab(),
           const DoctorManagementView(embedded: true),
           const LeaveHolidaysView(embedded: true),
-          _buildQueueTab(),
+          const QueueControlView(embedded: true),
           const ManagerSettingsView(embedded: true),
         ],
       ),
@@ -399,124 +400,6 @@ class _ManagerDashboardViewState extends State<ManagerDashboardView> {
             ),
           ],
         ),
-      );
-    });
-  }
-
-  Widget _buildQueueTab() {
-    return Obx(() {
-      final queues = _vm.todayQueues.toList();
-      final tokensIssued = _vm.tokensToday.value;
-      final inQueue = _vm.inQueueNow.value;
-      final served = _vm.patientsServed.value;
-
-      return Column(
-        children: [
-          TurnlyHeroHeader(
-            bottomRadius: 24,
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Live OPD Queue',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        'Monitor waiting patients & call next',
-                        style: TextStyle(fontSize: 12.5, color: Colors.white70),
-                      ),
-                    ],
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: () => Get.toNamed(AppRoutes.queueControl),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.primaryDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text('Open Control'),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              children: [
-                TurnlyCard(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _QueueCounter(label: 'Issued', value: '$tokensIssued'),
-                      _QueueCounter(label: 'Waiting', value: '$inQueue'),
-                      _QueueCounter(label: 'Served', value: '$served'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                CustomButton(
-                  label: 'Manage Live Token Queue',
-                  onPressed: () => Get.toNamed(AppRoutes.queueControl),
-                  icon: Icons.play_arrow_rounded,
-                ),
-                const SizedBox(height: 16),
-                if (queues.isNotEmpty)
-                  ...queues.map(
-                    (q) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: TurnlyCard(
-                        onTap: () => Get.toNamed(AppRoutes.queueControl),
-                        child: Row(
-                          children: [
-                            const CircleAvatar(
-                              backgroundColor: AppColors.primaryExtraLight,
-                              child: Icon(
-                                Icons.person_outline_rounded,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Dr. ${q['name'] ?? q['doctor_name'] ?? 'Doctor'}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Waiting: ${q['in_queue'] ?? q['waiting'] ?? 0} • Served: ${q['served'] ?? 0}',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right_rounded),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
       );
     });
   }
