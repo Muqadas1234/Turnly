@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import '../services/api_service.dart';
+import '../services/queue_socket.dart';
 
 /// Patient-side state shared by the home, hospital, doctor, booking and token screens.
 class PatientViewModel extends GetxController {
@@ -25,6 +28,9 @@ class PatientViewModel extends GetxController {
   final activeTokens = <Map<String, dynamic>>[].obs;
   final historyTokens = <Map<String, dynamic>>[].obs;
   final activeToken = Rxn<Map<String, dynamic>>();
+  /// Bumps on every socket patch so live screens rebuild even when list length stays the same.
+  final liveTick = 0.obs;
+  StreamSubscription<Map<String, dynamic>>? _socketSub;
   final familyMembers = <Map<String, dynamic>>[].obs;
   // Guards against out-of-order responses (fast typing / rapid chip taps / reopening a hospital).
   int _hospitalsGen = 0;
@@ -82,9 +88,146 @@ class PatientViewModel extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _socketSub = QueueSocket.instance.events.listen(_onSocketEvent);
+    unawaited(QueueSocket.instance.ensureConnected());
     _loadCityCatalog();
     fetchHospitals();
     fetchActiveToken();
+  }
+
+  @override
+  void onClose() {
+    _socketSub?.cancel();
+    super.onClose();
+  }
+
+  void _onSocketEvent(Map<String, dynamic> message) {
+    final data = message['data'];
+    if (data is! Map) return;
+    final payload = Map<String, dynamic>.from(data);
+    switch (message['event']) {
+      case 'token.updated':
+        applyTokenUpdate(payload);
+      case 'queue.updated':
+        applyQueueUpdate(payload);
+    }
+  }
+
+  void applyTokenUpdate(Map<String, dynamic> patch) {
+    final id = int.tryParse('${patch['id']}');
+    if (id == null) return;
+    final status = '${patch['status'] ?? ''}'.toLowerCase();
+    final terminal = status == 'done' ||
+        status.contains('complet') ||
+        status.contains('cancel') ||
+        status.contains('skip');
+
+    Map<String, dynamic>? merged;
+    final nextActive = <Map<String, dynamic>>[];
+    for (final raw in activeTokens) {
+      final currentId = int.tryParse('${raw['id'] ?? raw['token_id']}');
+      if (currentId == id) {
+        merged = {...raw, ...patch};
+        if (!terminal) nextActive.add(merged);
+      } else {
+        nextActive.add(raw);
+      }
+    }
+
+    if (merged == null) {
+      if (terminal) {
+        _rememberHistory(id, patch);
+        _clearActiveToken(id);
+        liveTick.value++;
+      } else {
+        unawaited(fetchActiveToken(silent: true));
+      }
+      return;
+    }
+
+    activeTokens.assignAll(nextActive);
+    final previousId = int.tryParse(
+      '${activeToken.value?['id'] ?? activeToken.value?['token_id']}',
+    );
+    Map<String, dynamic>? keep;
+    for (final row in nextActive) {
+      final rowId = int.tryParse('${row['id'] ?? row['token_id']}');
+      if (rowId != null && rowId == previousId) keep = row;
+    }
+    activeToken.value = keep ??
+        (nextActive.isEmpty ? null : Map<String, dynamic>.from(nextActive.first));
+    if (terminal) _rememberHistory(id, merged);
+    _syncSocketRooms();
+    liveTick.value++;
+  }
+
+  void applyQueueUpdate(Map<String, dynamic> patch) {
+    final doctorId = int.tryParse('${patch['doctor_id']}');
+    if (doctorId == null) return;
+    final date = _ymd(patch['date']);
+    final nowServing = patch['now_serving'];
+    var changed = false;
+    final next = activeTokens.map((raw) {
+      final tokenDoctor = int.tryParse('${raw['doctor_id']}');
+      final tokenDate = _ymd(raw['booking_date']);
+      if (tokenDoctor != doctorId) return raw;
+      if (date != null && tokenDate != null && tokenDate != date) return raw;
+      changed = true;
+      return {
+        ...raw,
+        'now_serving': nowServing,
+        'current_token': nowServing is Map ? nowServing['token_number'] : nowServing,
+      };
+    }).toList();
+    if (!changed) return;
+    activeTokens.assignAll(next);
+    if (activeToken.value != null) {
+      final currentId = int.tryParse('${activeToken.value!['id'] ?? activeToken.value!['token_id']}');
+      Map<String, dynamic>? match;
+      for (final row in next) {
+        if (int.tryParse('${row['id'] ?? row['token_id']}') == currentId) {
+          match = row;
+          break;
+        }
+      }
+      activeToken.value = match ?? (next.isEmpty ? null : Map<String, dynamic>.from(next.first));
+    }
+    liveTick.value++;
+  }
+
+  void _rememberHistory(int id, Map<String, dynamic> token) {
+    final history = historyTokens.where((m) {
+      return int.tryParse('${m['id'] ?? m['token_id']}') != id;
+    }).toList();
+    historyTokens.assignAll([token, ...history]);
+  }
+
+  void _clearActiveToken(int id) {
+    final currentId = int.tryParse(
+      '${activeToken.value?['id'] ?? activeToken.value?['token_id']}',
+    );
+    if (currentId == id) activeToken.value = null;
+  }
+
+  void _syncSocketRooms() {
+    final rooms = <({int doctorId, String date})>[];
+    final seen = <String>{};
+    for (final raw in activeTokens) {
+      final doctorId = int.tryParse('${raw['doctor_id']}');
+      final date = _ymd(raw['booking_date']);
+      if (doctorId == null || date == null) continue;
+      if (seen.add('$doctorId|$date')) {
+        rooms.add((doctorId: doctorId, date: date));
+      }
+    }
+    QueueSocket.instance.watchQueues(rooms);
+  }
+
+  String? _ymd(dynamic value) {
+    final text = value?.toString() ?? '';
+    if (text.length < 10) return null;
+    final head = text.substring(0, 10);
+    return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(head) ? head : null;
   }
 
   /// City chips come from the UNFILTERED hospital list so they never disappear
@@ -209,8 +352,8 @@ class PatientViewModel extends GetxController {
     await Future.wait([_loadCityCatalog(), fetchHospitals(), fetchActiveToken()]);
   }
 
-  Future<void> fetchActiveToken() async {
-    await fetchTokens(scope: 'active');
+  Future<void> fetchActiveToken({bool silent = false}) async {
+    await fetchTokens(scope: 'active', silent: silent);
   }
 
   Future<void> fetchHospitalDetails(int hospitalId) async {
@@ -270,8 +413,8 @@ class PatientViewModel extends GetxController {
     selectedDoctor.value = doctor;
   }
 
-  Future<void> fetchTokens({String scope = 'active'}) async {
-    isLoadingTokens.value = true;
+  Future<void> fetchTokens({String scope = 'active', bool silent = false}) async {
+    if (!silent) isLoadingTokens.value = true;
     try {
       final response = await ApiService.getMyTokens(scope: scope);
       if (response['success'] == true) {
@@ -280,7 +423,8 @@ class PatientViewModel extends GetxController {
           historyTokens.assignAll(list);
         } else {
           activeTokens.assignAll(list);
-          activeToken.value = list.isEmpty ? null : list.first;
+          activeToken.value = list.isEmpty ? null : Map<String, dynamic>.from(list.first);
+          _syncSocketRooms();
         }
       } else {
         errorMessage.value =
@@ -289,7 +433,7 @@ class PatientViewModel extends GetxController {
     } catch (e) {
       errorMessage.value = 'Could not load tokens: $e';
     } finally {
-      isLoadingTokens.value = false;
+      if (!silent) isLoadingTokens.value = false;
     }
   }
 

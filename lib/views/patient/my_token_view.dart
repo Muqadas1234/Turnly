@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:easy_stepper/easy_stepper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -20,7 +19,6 @@ class MyTokenView extends StatefulWidget {
 
 class _MyTokenViewState extends State<MyTokenView> {
   late final PatientViewModel _vm;
-  Timer? _poll;
   Map<String, dynamic>? _snapshot;
 
   @override
@@ -29,44 +27,43 @@ class _MyTokenViewState extends State<MyTokenView> {
     _vm = Get.find<PatientViewModel>();
     _snapshot = widget.token ?? _vm.activeToken.value;
     _vm.fetchActiveToken();
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _tick());
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
   }
 
   int? get _id => _snapshot == null ? null : TokenInfo(_snapshot!).id;
 
-  Future<void> _tick() async {
+  Future<void> _reload() async {
     await _vm.fetchActiveToken();
     final id = _id;
-    if (id != null && !_vm.activeTokens.any((m) => TokenInfo(m).id == id)) {
-      try {
-        final res = await _vm.fetchTokenDetail(id);
-        final data = res['token'] ?? res['data'];
-        if (res['success'] == true && data is Map && mounted) {
-          setState(() => _snapshot = Map<String, dynamic>.from(data));
-        }
-      } catch (_) {}
+    if (id == null) return;
+    if (_vm.activeTokens.any((m) => TokenInfo(m).id == id)) return;
+    if (_vm.historyTokens.any((m) => TokenInfo(m).id == id)) return;
+    try {
+      final res = await _vm.fetchTokenDetail(id);
+      final data = res['token'] ?? res['data'];
+      if (res['success'] == true && data is Map && mounted) {
+        setState(() => _snapshot = Map<String, dynamic>.from(data));
+      }
+    } catch (_) {}
+  }
+
+  Map<String, dynamic>? _match(Iterable<Map<String, dynamic>> rows, int id) {
+    for (final row in rows) {
+      if (TokenInfo(row).id == id) return row;
     }
+    return null;
   }
 
   TokenInfo? _current() {
-    final id = _id;
+    final base = _snapshot;
+    final id = base == null ? null : TokenInfo(base).id;
+    Map<String, dynamic>? live;
     if (id != null) {
-      for (final m in _vm.activeTokens) {
-        if (TokenInfo(m).id == id) {
-          _snapshot = m;
-          return TokenInfo(m);
-        }
-      }
+      live = _match(_vm.activeTokens, id) ?? _match(_vm.historyTokens, id);
     } else if (_vm.activeTokens.isNotEmpty) {
-      _snapshot = _vm.activeTokens.first;
+      live = _vm.activeTokens.first;
     }
-    return _snapshot == null ? null : TokenInfo(_snapshot!);
+    if (live == null) return base == null ? null : TokenInfo(base);
+    return TokenInfo({...base ?? {}, ...live});
   }
 
   @override
@@ -134,8 +131,8 @@ class _MyTokenViewState extends State<MyTokenView> {
           ),
           Expanded(
             child: Obx(() {
-              final observed = _vm.activeTokens.length;
-              if (observed < 0) return const SizedBox.shrink();
+              final tick = _vm.liveTick.value;
+              if (tick < 0) return const SizedBox.shrink();
               final t = _current();
               if (t == null) {
                 return _vm.isLoadingTokens.value
@@ -152,7 +149,7 @@ class _MyTokenViewState extends State<MyTokenView> {
                       );
               }
               return RefreshIndicator(
-                onRefresh: _tick,
+                onRefresh: _reload,
                 color: AppColors.primary,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),

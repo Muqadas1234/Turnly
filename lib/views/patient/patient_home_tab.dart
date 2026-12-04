@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -30,7 +29,6 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
       ? Get.find<PatientViewModel>()
       : Get.put(PatientViewModel());
   final TextEditingController _searchController = TextEditingController();
-  Timer? _pollTimer;
 
   static const List<(String, String, IconData, Color, Color)> _quickDepartments = [
     ('Cardiology', 'Cardiology', Icons.favorite_outline_rounded, Color(0xFFE53935), Color(0xFFFFEBEE)),
@@ -57,14 +55,10 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
   void initState() {
     super.initState();
     _patientVm.fetchActiveToken();
-    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) _patientVm.fetchActiveToken();
-    });
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -294,6 +288,7 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                 delegate: SliverChildListDelegate([
                   // Next Token Live Banner
                   Obx(() {
+                    final _ = _patientVm.liveTick.value;
                     final token = _patientVm.activeToken.value;
                     if (token == null) return const SizedBox.shrink();
                     return Padding(

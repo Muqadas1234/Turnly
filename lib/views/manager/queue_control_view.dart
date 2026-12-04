@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../models/doctor_model.dart';
 import '../../services/manager_api.dart';
+import '../../services/queue_socket.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/routes.dart';
 import '../../viewmodels/manager_viewmodel.dart';
@@ -34,7 +35,8 @@ class _QueueControlViewState extends State<QueueControlView> {
   DoctorModel? _selectedDoctor;
   bool _loading = true;
   bool _actionBusy = false;
-  Timer? _pollTimer;
+  int _loadGen = 0;
+  StreamSubscription<Map<String, dynamic>>? _socketSub;
 
   List<Map<String, dynamic>> _waiting = [];
   Map<String, dynamic>? _serving;
@@ -45,29 +47,46 @@ class _QueueControlViewState extends State<QueueControlView> {
   @override
   void initState() {
     super.initState();
+    _socketSub = QueueSocket.instance.events.listen(_onSocketEvent);
+    unawaited(QueueSocket.instance.ensureConnected());
     WidgetsBinding.instance.addPostFrameCallback((_) => _initAndLoad());
-    _pollTimer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (mounted && !_actionBusy && _selectedDoctor != null) {
-        _loadQueue(silent: true);
-      }
-    });
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _socketSub?.cancel();
+    QueueSocket.instance.watchManagerQueue(null);
     super.dispose();
   }
 
-  Future<void> _initAndLoad() async {
-    if (_vm.doctors.isEmpty) {
-      await _vm.loadDoctors();
+  void _watchSelectedQueue() {
+    final doctor = _selectedDoctor;
+    QueueSocket.instance.watchManagerQueue(
+      doctor == null ? null : (doctorId: doctor.id, date: _dateStr),
+    );
+  }
+
+  void _onSocketEvent(Map<String, dynamic> message) {
+    if (message['event'] != 'queue.updated' || !mounted || _actionBusy) return;
+    final data = message['data'];
+    if (data is! Map) return;
+    final doctorId = int.tryParse('${data['doctor_id']}');
+    final date = data['date']?.toString() ?? '';
+    final day = date.length >= 10 ? date.substring(0, 10) : date;
+    if (doctorId == null || doctorId != _selectedDoctor?.id || day != _dateStr) {
+      return;
     }
+    _loadQueue(silent: true);
+  }
+
+  Future<void> _initAndLoad() async {
+    await _vm.loadDoctors();
     if (!mounted) return;
     _selectedDoctor ??= _vm.doctors.isNotEmpty ? _vm.doctors.first : null;
+    _watchSelectedQueue();
     if (_selectedDoctor != null) {
       await _loadQueue();
-    } else {
+    } else if (mounted) {
       setState(() => _loading = false);
     }
   }
@@ -75,14 +94,18 @@ class _QueueControlViewState extends State<QueueControlView> {
   Future<void> _loadQueue({bool silent = false}) async {
     final doc = _selectedDoctor;
     if (doc == null) return;
+    final gen = ++_loadGen;
     if (!silent && mounted) setState(() => _loading = true);
     try {
       final res = await ManagerApi.getQueueOverview(doc.id, date: _dateStr);
-      if (!mounted) return;
+      if (!mounted || gen != _loadGen) return;
       if (res['success'] == true) {
-        final rawServing = res['serving'];
-        final rawWaiting = res['waiting'];
-        final rawDone = res['done'];
+        final queue = res['queue'] is Map
+            ? Map<String, dynamic>.from(res['queue'] as Map)
+            : res;
+        final rawServing = queue['serving'] ?? queue['now_serving'];
+        final rawWaiting = queue['waiting'];
+        final rawDone = queue['done'];
         setState(() {
           _serving = rawServing is Map
               ? Map<String, dynamic>.from(rawServing)
@@ -104,7 +127,7 @@ class _QueueControlViewState extends State<QueueControlView> {
     } catch (_) {
       // keep existing state when offline
     } finally {
-      if (!silent && mounted) setState(() => _loading = false);
+      if (!silent && mounted && gen == _loadGen) setState(() => _loading = false);
     }
   }
 
@@ -117,6 +140,7 @@ class _QueueControlViewState extends State<QueueControlView> {
     );
     if (picked != null && mounted) {
       setState(() => _selectedDate = picked);
+      _watchSelectedQueue();
       _loadQueue();
     }
   }
@@ -176,6 +200,7 @@ class _QueueControlViewState extends State<QueueControlView> {
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() => _selectedDoctor = d);
+                  _watchSelectedQueue();
                   _loadQueue();
                 },
               ),

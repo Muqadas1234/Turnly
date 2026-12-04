@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:custom_sliding_segmented_control/custom_sliding_segmented_control.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -22,7 +21,6 @@ class MyTokensView extends StatefulWidget {
 
 class _MyTokensViewState extends State<MyTokensView> {
   late final PatientViewModel _vm;
-  Timer? _poll;
   int _selectedTab = 0;
 
   @override
@@ -30,13 +28,6 @@ class _MyTokensViewState extends State<MyTokensView> {
     super.initState();
     _vm = Get.find<PatientViewModel>();
     _refresh();
-    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -110,6 +101,7 @@ class _MyTokensViewState extends State<MyTokensView> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 child: Obx(() {
+                  final _ = _vm.liveTick.value;
                   final loading = _vm.isLoadingTokens.value;
                   final active =
                       _vm.activeTokens.map((m) => TokenInfo(m)).toList();
